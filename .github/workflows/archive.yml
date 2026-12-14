@@ -1,0 +1,60 @@
+name: archive portfolio
+
+# Periodically snapshots the live bot portfolio (bets, closed history, ledger,
+# equity curve, predictions) into GitHub so a full archive lives outside the container.
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: archive-portfolio
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch latest portfolio archive from deployed bot
+        continue-on-error: true
+        run: |
+          mkdir -p site/archives
+          URL="https://ais-pre-5udgpul2l3ootwbust3jhk-1039790313281.europe-west2.run.app/api/export/archive.json"
+          TMP_FILE="/tmp/portfolio-archive.json"
+          if curl -fsSL --max-time 60 "$URL" -o "$TMP_FILE"; then
+            node -e '
+              const fs = require("fs");
+              const data = JSON.parse(fs.readFileSync("/tmp/portfolio-archive.json", "utf8"));
+              if (!Array.isArray(data.bets) || data.bets.length === 0) {
+                console.log("Archive has no bets yet; skipping overwrite.");
+                process.exit(0);
+              }
+              const formatted = JSON.stringify(data, null, 2);
+              const day = new Date().toISOString().slice(0, 10);
+              fs.writeFileSync("site/seed_portfolio.json", formatted);
+              fs.writeFileSync("site/archives/latest.json", formatted);
+              fs.writeFileSync(`site/archives/archive-${day}.json`, formatted);
+              console.log(`Archived ${data.bets.length} bets (${data.summary?.settled_count || 0} settled) for ${day}.`);
+            '
+          else
+            echo "Published endpoint unreachable right now; skipping archive update."
+          fi
+
+      - name: Commit and push archive updates
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add site/seed_portfolio.json site/archives/
+          if git diff --staged --quiet; then
+            echo "No archive changes to commit."
+          else
+            git commit -m "chore: archive tennis bot portfolio ($(date -u +%F))"
+            git push
+          fi

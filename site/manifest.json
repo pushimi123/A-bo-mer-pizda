@@ -1,0 +1,26 @@
+{
+  "entrypoint": "worker.js",
+  "compatibilityDate": "2026-12-01",
+  "modules": [
+    { "name": "worker.js", "type": "esm", "path": "worker.js" },
+    { "name": "config.js", "type": "esm", "path": "config.js" },
+    { "name": "db.js", "type": "esm", "path": "db.js" },
+    { "name": "kalshi.js", "type": "esm", "path": "kalshi.js" },
+    { "name": "pricing.js", "type": "esm", "path": "pricing.js" },
+    { "name": "context.js", "type": "esm", "path": "context.js" },
+    { "name": "signals.js", "type": "esm", "path": "signals.js" },
+    { "name": "archive.js", "type": "esm", "path": "archive.js" },
+    { "name": "external.js", "type": "esm", "path": "external.js" },
+    { "name": "live_scores.js", "type": "esm", "path": "live_scores.js" },
+    { "name": "arbitrage.js", "type": "esm", "path": "arbitrage.js" },
+    { "name": "model.js", "type": "esm", "path": "model.js" },
+    { "name": "feed.js", "type": "esm", "path": "feed.js" },
+    { "name": "settle.js", "type": "esm", "path": "settle.js" },
+    { "name": "seeding.js", "type": "esm", "path": "seeding.js" },
+    { "name": "trading.js", "type": "esm", "path": "trading.js" },
+    { "name": "engine.js", "type": "esm", "path": "engine.js" },
+    { "name": "state.js", "type": "esm", "path": "state.js" }
+  ],
+  "assetsDirectory": "public",
+  "spa": false
+}

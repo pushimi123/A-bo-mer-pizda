@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kalshi Tennis Board</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23c9f45c'/%3E%3Cpath d='M4 10c7 4 8 14 4 22M28 10c-7 4-8 14-4 22' stroke='%230b0f0d' stroke-width='2' fill='none'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/board.css?v=2" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="ball"></span>
+    <div>
+      <h1>Kalshi Tennis Board</h1>
+      <p class="sub">Live prices from the Kalshi Trade API v2</p>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="live"><span class="dot" id="dot"></span><span id="liveText">connecting…</span></div>
+    <a class="ghost" href="/">Dashboard</a>
+  </div>
+</header>
+
+<main>
+  <div class="notice" id="notice">
+    Every price on this page comes from Kalshi. The page sends no orders. The paper-bet engine runs
+    on this site too: see the <a href="/">dashboard</a> for the $20 paper bankroll and the bet history.
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Match markets</h2>
+      <span class="muted" id="matchMeta">loading…</span>
+    </div>
+    <div class="table-wrap scroll"><table id="matches"></table></div>
+    <div class="empty" id="matchEmpty" hidden></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Tournament winner markets</h2>
+      <span class="muted" id="futuresMeta">loading…</span>
+    </div>
+    <div class="table-wrap scroll"><table id="futures"></table></div>
+    <div class="empty" id="futuresEmpty" hidden></div>
+  </section>
+
+  <p class="fineprint">
+    Paper trading only. No guarantee of winning. Prices can move before a match starts.
+    <a href="/api/live">Raw JSON</a>
+  </p>
+</main>
+
+<footer>Built from Kalshi public data. No real money is used.</footer>
+<script src="/board.js?v=3"></script>
+</body>
+</html>

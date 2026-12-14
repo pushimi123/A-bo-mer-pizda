@@ -1,0 +1,405 @@
+{
+  "entities": {
+    "UserPortfolio": {
+      "title": "UserPortfolio",
+      "description": "Root paper-trading portfolio document for an authenticated user, storing bankroll metrics, sync cursor, and model settings.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "cash": {
+          "type": "number"
+        },
+        "realized": {
+          "type": "number"
+        },
+        "equity": {
+          "type": "number"
+        },
+        "startingBankroll": {
+          "type": "number"
+        },
+        "paused": {
+          "type": "boolean"
+        },
+        "beta": {
+          "type": "number"
+        },
+        "syncSeq": {
+          "type": "integer"
+        },
+        "lastSource": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "cash",
+        "realized",
+        "equity",
+        "startingBankroll",
+        "paused",
+        "beta",
+        "syncSeq",
+        "lastSource",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaperBet": {
+      "title": "PaperBet",
+      "description": "An open, sold, or settled Kalshi tennis paper bet synchronized across sessions.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "betId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAtStr": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "eventTicker": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "marketTicker": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "tour": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "eventTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "player": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "side": {
+          "type": "string",
+          "enum": ["yes", "no"]
+        },
+        "strategy": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "arbGroup": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "price": {
+          "type": "number"
+        },
+        "contracts": {
+          "type": "number"
+        },
+        "cost": {
+          "type": "number"
+        },
+        "fee": {
+          "type": "number"
+        },
+        "modelProb": {
+          "type": "number"
+        },
+        "edge": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "settled", "sold"]
+        },
+        "payout": {
+          "type": "number"
+        },
+        "pnl": {
+          "type": "number"
+        },
+        "settledAtStr": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "betId",
+        "createdAtStr",
+        "eventTicker",
+        "marketTicker",
+        "tour",
+        "eventTitle",
+        "player",
+        "side",
+        "strategy",
+        "price",
+        "contracts",
+        "cost",
+        "fee",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Immutable cash ledger entry recording deposits, bet purchases, early exits, and settlements.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "entryId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tsStr": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["deposit", "bet", "settle", "sell"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "balance": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "entryId",
+        "tsStr",
+        "kind",
+        "amount",
+        "balance",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EquitySnapshot": {
+      "title": "EquitySnapshot",
+      "description": "Time-series equity curve snapshot for a user portfolio.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "snapId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tsStr": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "cash": {
+          "type": "number"
+        },
+        "equity": {
+          "type": "number"
+        },
+        "openExposure": {
+          "type": "number"
+        },
+        "realized": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "snapId",
+        "tsStr",
+        "cash",
+        "equity",
+        "openExposure",
+        "realized",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ResolvedPrediction": {
+      "title": "ResolvedPrediction",
+      "description": "Resolved match prediction used to restore Brier calibration and Elo learning history.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "predId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "marketTicker": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "eventTicker": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "tour": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "eventTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "player": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "opponent": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "sideSkillDiff": {
+          "type": "number"
+        },
+        "modelProb": {
+          "type": "number"
+        },
+        "marketPrice": {
+          "type": "number"
+        },
+        "closeTime": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "matchTime": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "updatedAtStr": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "outcome": {
+          "type": "integer"
+        },
+        "resolvedAtStr": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "predId",
+        "marketTicker",
+        "eventTicker",
+        "tour",
+        "eventTitle",
+        "player",
+        "opponent",
+        "sideSkillDiff",
+        "modelProb",
+        "marketPrice",
+        "outcome",
+        "resolvedAtStr",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserPortfolio",
+      "description": "Authenticated user's root portfolio document and sync cursor."
+    },
+    "/users/{userId}/bets/{betId}": {
+      "schema": "PaperBet",
+      "description": "Paper bets owned by the user."
+    },
+    "/users/{userId}/ledger/{entryId}": {
+      "schema": "LedgerEntry",
+      "description": "Immutable cash ledger entries owned by the user."
+    },
+    "/users/{userId}/snapshots/{snapId}": {
+      "schema": "EquitySnapshot",
+      "description": "Equity curve history snapshots owned by the user."
+    },
+    "/users/{userId}/predictions/{predId}": {
+      "schema": "ResolvedPrediction",
+      "description": "Resolved predictions for Brier and calibration persistence."
+    }
+  }
+}

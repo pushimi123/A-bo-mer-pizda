@@ -1,0 +1,38 @@
+name: bot tick
+
+# Keeps the published and preview bot endpoints running every 5 minutes when
+# reachable without interactive Google login, and refreshes live pricing/enrichment.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: bot-tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Run one engine step on published app
+        continue-on-error: true
+        run: |
+          curl -sS --max-time 150 -w "\nHTTP %{http_code}\n" \
+            "https://ais-pre-5udgpul2l3ootwbust3jhk-1039790313281.europe-west2.run.app/api/tick" | tee tick-pub.json
+      - name: Read extra-data on published app
+        continue-on-error: true
+        run: |
+          curl -sS --max-time 150 -w "\nHTTP %{http_code}\n" \
+            "https://ais-pre-5udgpul2l3ootwbust3jhk-1039790313281.europe-west2.run.app/api/enrich" | tee enrich-pub.json
+      - name: Run one engine step on preview app
+        continue-on-error: true
+        run: |
+          curl -sS --max-time 150 -w "\nHTTP %{http_code}\n" \
+            "https://ais-dev-5udgpul2l3ootwbust3jhk-1039790313281.europe-west2.run.app/api/tick" | tee tick-dev.json
+      - name: Read extra-data on preview app
+        continue-on-error: true
+        run: |
+          curl -sS --max-time 150 -w "\nHTTP %{http_code}\n" \
+            "https://ais-dev-5udgpul2l3ootwbust3jhk-1039790313281.europe-west2.run.app/api/enrich" | tee enrich-dev.json

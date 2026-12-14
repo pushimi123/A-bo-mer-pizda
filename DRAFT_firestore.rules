@@ -1,0 +1,262 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all access by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function hasValidParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidUserPortfolio(data) {
+      return data.keys().hasAll([
+          'ownerId', 'cash', 'realized', 'equity', 'startingBankroll',
+          'paused', 'beta', 'syncSeq', 'lastSource', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'email', 'displayName', 'cash', 'realized', 'equity', 'startingBankroll',
+          'paused', 'beta', 'syncSeq', 'lastSource', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 200)) &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 128)) &&
+        data.cash is number && data.cash >= 0 && data.cash <= 1000000 &&
+        data.realized is number && data.realized >= -1000000 && data.realized <= 1000000 &&
+        data.equity is number && data.equity >= 0 && data.equity <= 1000000 &&
+        data.startingBankroll is number && data.startingBankroll >= 1 && data.startingBankroll <= 1000000 &&
+        data.paused is bool &&
+        data.beta is number && data.beta > 0 && data.beta <= 20 &&
+        data.syncSeq is int && data.syncSeq >= 0 &&
+        data.lastSource is string && data.lastSource.size() >= 1 && data.lastSource.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPaperBet(data) {
+      return data.keys().hasAll([
+          'ownerId', 'betId', 'createdAtStr', 'eventTicker', 'marketTicker',
+          'tour', 'eventTitle', 'player', 'side', 'strategy', 'price',
+          'contracts', 'cost', 'fee', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'betId', 'createdAtStr', 'eventTicker', 'marketTicker',
+          'tour', 'eventTitle', 'player', 'side', 'strategy', 'arbGroup',
+          'price', 'contracts', 'cost', 'fee', 'modelProb', 'edge',
+          'status', 'payout', 'pnl', 'settledAtStr', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+        isValidId(data.betId) &&
+        data.createdAtStr is string && data.createdAtStr.size() >= 1 && data.createdAtStr.size() <= 40 &&
+        data.eventTicker is string && data.eventTicker.size() >= 1 && data.eventTicker.size() <= 128 &&
+        data.marketTicker is string && data.marketTicker.size() >= 1 && data.marketTicker.size() <= 128 &&
+        data.tour is string && data.tour.size() <= 32 &&
+        data.eventTitle is string && data.eventTitle.size() <= 200 &&
+        data.player is string && data.player.size() <= 120 &&
+        data.side in ['yes', 'no'] &&
+        data.strategy is string && data.strategy.size() >= 1 && data.strategy.size() <= 32 &&
+        (!('arbGroup' in data) || (data.arbGroup is string && data.arbGroup.size() <= 128)) &&
+        data.price is number && data.price > 0 && data.price < 1 &&
+        data.contracts is number && data.contracts > 0 && data.contracts <= 1000000 &&
+        data.cost is number && data.cost >= 0 && data.cost <= 1000000 &&
+        data.fee is number && data.fee >= 0 && data.fee <= 100000 &&
+        (!('modelProb' in data) || (data.modelProb is number && data.modelProb >= 0 && data.modelProb <= 1)) &&
+        (!('edge' in data) || (data.edge is number && data.edge >= -1 && data.edge <= 1)) &&
+        data.status in ['open', 'settled', 'sold'] &&
+        (!('payout' in data) || (data.payout is number && data.payout >= 0 && data.payout <= 1000000)) &&
+        (!('pnl' in data) || (data.pnl is number && data.pnl >= -1000000 && data.pnl <= 1000000)) &&
+        (!('settledAtStr' in data) || (data.settledAtStr is string && data.settledAtStr.size() <= 40)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLedgerEntry(data) {
+      return data.keys().hasAll([
+          'ownerId', 'entryId', 'tsStr', 'kind', 'amount', 'balance', 'note', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'entryId', 'tsStr', 'kind', 'amount', 'balance', 'note', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+        isValidId(data.entryId) &&
+        data.tsStr is string && data.tsStr.size() >= 1 && data.tsStr.size() <= 40 &&
+        data.kind in ['deposit', 'bet', 'settle', 'sell'] &&
+        data.amount is number && data.amount >= -1000000 && data.amount <= 1000000 &&
+        data.balance is number && data.balance >= -1000000 && data.balance <= 1000000 &&
+        data.note is string && data.note.size() <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEquitySnapshot(data) {
+      return data.keys().hasAll([
+          'ownerId', 'snapId', 'tsStr', 'cash', 'equity', 'openExposure', 'realized', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'snapId', 'tsStr', 'cash', 'equity', 'openExposure', 'realized', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+        isValidId(data.snapId) &&
+        data.tsStr is string && data.tsStr.size() >= 1 && data.tsStr.size() <= 40 &&
+        data.cash is number && data.cash >= 0 && data.cash <= 1000000 &&
+        data.equity is number && data.equity >= 0 && data.equity <= 1000000 &&
+        data.openExposure is number && data.openExposure >= 0 && data.openExposure <= 1000000 &&
+        data.realized is number && data.realized >= -1000000 && data.realized <= 1000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidResolvedPrediction(data) {
+      return data.keys().hasAll([
+          'ownerId', 'predId', 'marketTicker', 'eventTicker', 'tour', 'eventTitle',
+          'player', 'opponent', 'sideSkillDiff', 'modelProb', 'marketPrice',
+          'outcome', 'resolvedAtStr', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'predId', 'marketTicker', 'eventTicker', 'tour', 'eventTitle',
+          'player', 'opponent', 'sideSkillDiff', 'modelProb', 'marketPrice',
+          'closeTime', 'matchTime', 'updatedAtStr', 'outcome', 'resolvedAtStr',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128 &&
+        isValidId(data.predId) &&
+        data.marketTicker is string && data.marketTicker.size() >= 1 && data.marketTicker.size() <= 128 &&
+        data.eventTicker is string && data.eventTicker.size() >= 1 && data.eventTicker.size() <= 128 &&
+        data.tour is string && data.tour.size() <= 32 &&
+        data.eventTitle is string && data.eventTitle.size() <= 200 &&
+        data.player is string && data.player.size() <= 120 &&
+        data.opponent is string && data.opponent.size() <= 120 &&
+        data.sideSkillDiff is number && data.sideSkillDiff >= -5000 && data.sideSkillDiff <= 5000 &&
+        data.modelProb is number && data.modelProb >= 0 && data.modelProb <= 1 &&
+        data.marketPrice is number && data.marketPrice >= 0 && data.marketPrice <= 100 &&
+        (!('closeTime' in data) || (data.closeTime is string && data.closeTime.size() <= 40)) &&
+        (!('matchTime' in data) || (data.matchTime is string && data.matchTime.size() <= 40)) &&
+        (!('updatedAtStr' in data) || (data.updatedAtStr is string && data.updatedAtStr.size() <= 40)) &&
+        data.outcome in [0, 1] &&
+        data.resolvedAtStr is string && data.resolvedAtStr.size() >= 1 && data.resolvedAtStr.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserPortfolio(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserPortfolio(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'cash', 'realized', 'equity', 'startingBankroll', 'paused', 'beta',
+            'syncSeq', 'lastSource', 'email', 'displayName', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'paused', 'syncSeq', 'lastSource', 'updatedAt'
+          ])
+        );
+      allow delete: if false;
+
+      match /bets/{betId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(betId);
+        allow list: if isOwner(userId) && isValidId(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(betId) &&
+          isValidPaperBet(incoming()) &&
+          incoming().betId == betId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidParentUser(userId);
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(betId) &&
+          isValidPaperBet(incoming()) &&
+          hasValidParentUser(userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().betId == existing().betId &&
+          incoming().marketTicker == existing().marketTicker &&
+          incoming().side == existing().side &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          existing().status == 'open' &&
+          incoming().status in ['settled', 'sold'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'payout', 'pnl', 'settledAtStr', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      match /ledger/{entryId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(entryId);
+        allow list: if isOwner(userId) && isValidId(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(entryId) &&
+          isValidLedgerEntry(incoming()) &&
+          incoming().entryId == entryId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidParentUser(userId);
+        allow update, delete: if false;
+      }
+
+      match /snapshots/{snapId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(snapId);
+        allow list: if isOwner(userId) && isValidId(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(snapId) &&
+          isValidEquitySnapshot(incoming()) &&
+          incoming().snapId == snapId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidParentUser(userId);
+        allow update, delete: if false;
+      }
+
+      match /predictions/{predId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(predId);
+        allow list: if isOwner(userId) && isValidId(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(predId) &&
+          isValidResolvedPrediction(incoming()) &&
+          incoming().predId == predId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidParentUser(userId);
+        allow update, delete: if false;
+      }
+    }
+  }
+}

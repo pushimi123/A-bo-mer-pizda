@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tennis Paper Bot</title>
+<meta name="description" content="Paper-trading bot for Kalshi ATP and WTA tennis markets with live pricing, Elo ratings, and performance tracking." />
+<meta property="og:title" content="Tennis Paper Bot" />
+<meta property="og:description" content="Paper-trading bot for Kalshi ATP and WTA tennis markets with live pricing, Elo ratings, and performance tracking." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23c9f45c'/%3E%3Cpath d='M4 10c7 4 8 14 4 22M28 10c-7 4-8 14-4 22' stroke='%230b0f0d' stroke-width='2' fill='none'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/dash.css?v=4" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="ball"></span>
+    <div>
+      <h1>Tennis Paper Bot</h1>
+      <p class="sub">Kalshi tennis markets · simulated money</p>
+    </div>
+    <span class="badge" id="modeBadge">SIMULATED</span>
+  </div>
+  <div class="topbar-right">
+    <div class="live" id="liveState"><span class="dot"></span><span id="liveText">connecting…</span></div>
+    <button id="authBtn" class="ghost">Sync sign-in</button>
+    <a class="ghost" href="/board.html">Live board</a>
+    <button id="pauseBtn" class="ghost">Pause</button>
+  </div>
+</header>
+
+<main>
+  <div class="notice" id="notice">Paper bankroll. The bot reads live Kalshi prices and records paper bets — no real orders are sent.</div>
+
+  <section class="kpis">
+    <article class="kpi"><span class="label">Equity</span><strong id="kpiEquity">$—</strong><span class="hint" id="kpiRoi">—</span></article>
+    <article class="kpi"><span class="label">Cash</span><strong id="kpiCash">$—</strong><span class="hint">available to bet</span></article>
+    <article class="kpi"><span class="label">Realized P&amp;L</span><strong id="kpiRealized">$—</strong><span class="hint" id="kpiWins">—</span></article>
+    <article class="kpi"><span class="label">Open exposure</span><strong id="kpiExposure">$—</strong><span class="hint" id="kpiOpen">—</span></article>
+    <article class="kpi"><span class="label">Unrealized</span><strong id="kpiUnrealized">$—</strong><span class="hint">mark to live mid</span></article>
+    <article class="kpi"><span class="label">Markets tracked</span><strong id="kpiTracked">—</strong><span class="hint" id="kpiRated">—</span></article>
+  </section>
+
+  <section class="grid two">
+    <article class="card">
+      <div class="card-head"><h2>Bankroll</h2><span class="muted" id="curveRange">—</span></div>
+      <div class="chart-wrap"><svg id="equityChart" viewBox="0 0 720 220" preserveAspectRatio="none"></svg></div>
+    </article>
+    <article class="card">
+      <div class="card-head"><h2>Learning</h2><span class="muted" id="brierText">—</span></div>
+      <div id="calibration" class="calibration"></div>
+      <div class="learning-foot" id="learningFoot">—</div>
+    </article>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Open bets</h2><span class="muted" id="openSummary">—</span></div>
+    <div class="table-wrap"><table id="openBets"></table></div>
+    <div class="empty" id="openEmpty" hidden></div>
+  </section>
+
+  <section class="card" id="liveCard">
+    <div class="card-head">
+      <h2>Live Kalshi data</h2>
+      <span class="muted" id="liveMeta">loading…</span>
+    </div>
+    <p class="fineprint" id="coverageLine">—</p>
+    <h3 class="subhead">Tournament winner markets <span class="muted" id="futuresCount"></span></h3>
+    <div class="table-wrap scroll"><table id="futures"></table></div>
+    <div class="empty" id="futuresEmpty" hidden></div>
+    <h3 class="subhead spaced">Match markets <span class="muted" id="matchCount"></span></h3>
+    <div class="table-wrap scroll"><table id="matches"></table></div>
+    <div class="empty" id="matchEmpty" hidden></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>Model vs market</h2>
+      <span class="muted">live tennis markets the bot is pricing</span>
+    </div>
+    <div class="table-wrap"><table id="watchlist"></table></div>
+    <div class="empty" id="watchEmpty" hidden></div>
+  </section>
+
+  <section class="card" id="extraCard">
+    <div class="card-head">
+      <h2>Extra data</h2>
+      <span class="muted" id="extraMeta">loading…</span>
+    </div>
+    <p class="fineprint" id="extraLine">—</p>
+    <div class="table-wrap"><table id="contextMarkets"></table></div>
+    <div class="empty" id="contextEmpty" hidden>
+      No extra data applied yet. The bot reads one archive file per minute, so the signals arrive over a few minutes.
+    </div>
+    <p class="fineprint" id="extraSources"></p>
+  </section>
+
+  <div class="grid two">
+    <section class="card">
+      <div class="card-head"><h2>Closed bets</h2><span class="muted" id="historySummary">—</span></div>
+      <div class="table-wrap"><table id="history"></table></div>
+      <div class="empty" id="historyEmpty" hidden>No closed bets yet.</div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Activity</h2><span class="muted">latest first</span></div>
+      <ul class="log" id="log"></ul>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-head"><h2>How the bot decides</h2></div>
+    <div class="rules">
+      <div><span class="rule-num">1</span><p>Player strength comes from Kalshi tournament-winner prices, then from an Elo rating built from every match that resolves. Court surface, recent form, fatigue, head-to-head and injury news adjust that strength by a small capped amount.</p></div>
+      <div><span class="rule-num">2</span><p>The model turns the strength gap into a win probability for each player.</p></div>
+      <div><span class="rule-num">3</span><p>The bot buys the side whose probability beats the live price by at least the edge threshold.</p></div>
+      <div><span class="rule-num">4</span><p>Stake is fractional Kelly, capped per bet. It settles each bet from the Kalshi result and records everything.</p></div>
+      <div><span class="rule-num">5</span><p>It holds a bet while the model still sees value. It sells at +25% once that edge is gone, and stops out at −50% pre-match if value remains (or −40% in-play / once edge is gone).</p></div>
+    </div>
+    <p class="fineprint" id="paramsLine"></p>
+    <div class="downloads">
+      <a href="/api/archives">archives</a>
+      <a href="/api/export/archive.json">archive.json</a>
+      <a href="/api/export/bets.csv">bets.csv</a>
+      <a href="/api/export/predictions.csv">predictions.csv</a>
+      <a href="/api/live">live feed</a>
+      <a href="/api/health">health</a>
+      <a href="/board.html">live board</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>Paper trading only. No guarantee of winning. Past results do not predict future results.</span>
+</footer>
+<script type="module" src="/dash.js?v=5"></script>
+<script type="module" src="/surface-chart.js"></script>
+</body>
+</html>
