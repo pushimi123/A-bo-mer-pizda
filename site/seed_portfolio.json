@@ -1,15 +1,15 @@
 {
   "summary": {
-    "cash": 13.73,
-    "realized": -0.8,
-    "equity": 13.73,
+    "cash": 12.49,
+    "realized": -1.1,
+    "equity": 18.64,
     "starting_bankroll": 20,
     "paused": false,
     "beta": 1,
-    "bet_count": 27,
-    "settled_count": 19,
-    "ledger_count": 49,
-    "snapshot_count": 91,
+    "bet_count": 30,
+    "settled_count": 20,
+    "ledger_count": 53,
+    "snapshot_count": 126,
     "pred_count": 18
   },
   "bets": [
@@ -484,10 +484,10 @@
       "fee": 0.02,
       "model_prob": 0.707741,
       "edge": 0.0677,
-      "status": "open",
-      "payout": null,
-      "pnl": null,
-      "settled_at": null,
+      "status": "sold",
+      "payout": 0.34,
+      "pnl": -0.3,
+      "settled_at": "2026-12-15T07:35:49Z",
       "strategy": "model",
       "arb_group": null,
       "surface": "Hard",
@@ -660,6 +660,78 @@
       "arb_group": null,
       "surface": "Hard",
       "bet_id": "KXITFMATCH-26DEC15FUXSTO-FUX__yes"
+    },
+    {
+      "id": 28,
+      "created_at": "2026-12-15T07:10:30Z",
+      "event_ticker": "KXATPCHALLENGERMATCH-26DEC15MARRIB",
+      "market_ticker": "KXATPCHALLENGERMATCH-26DEC15MARRIB-MAR",
+      "tour": "ATP",
+      "event_title": "Franco Ribero vs Tomas Martinez",
+      "player": "Tomas Martinez",
+      "side": "yes",
+      "price": 0.57,
+      "contracts": 1,
+      "cost": 0.57,
+      "fee": 0.02,
+      "model_prob": 0.638243,
+      "edge": 0.0482,
+      "status": "open",
+      "payout": null,
+      "pnl": null,
+      "settled_at": null,
+      "strategy": "model",
+      "arb_group": null,
+      "surface": "Clay",
+      "bet_id": "KXATPCHALLENGERMATCH-26DEC15MARRIB-MAR__yes"
+    },
+    {
+      "id": 29,
+      "created_at": "2026-12-15T07:25:04Z",
+      "event_ticker": "KXITFMATCH-26DEC15MUNKAW",
+      "market_ticker": "KXITFMATCH-26DEC15MUNKAW-MUN",
+      "tour": "ATP",
+      "event_title": "Enmanuel Munoz vs Kenta Kawada",
+      "player": "Enmanuel Munoz",
+      "side": "no",
+      "price": 0.46,
+      "contracts": 1,
+      "cost": 0.46,
+      "fee": 0.02,
+      "model_prob": 0.538495,
+      "edge": 0.0585,
+      "status": "open",
+      "payout": null,
+      "pnl": null,
+      "settled_at": null,
+      "strategy": "model",
+      "arb_group": null,
+      "surface": "Clay",
+      "bet_id": "KXITFMATCH-26DEC15MUNKAW-MUN__no"
+    },
+    {
+      "id": 30,
+      "created_at": "2026-12-15T07:51:18Z",
+      "event_ticker": "KXITFMATCH-26DEC15BECMEN",
+      "market_ticker": "KXITFMATCH-26DEC15BECMEN-BEC",
+      "tour": "ATP",
+      "event_title": "Dillon Beckles vs Tadeo Meneo",
+      "player": "Dillon Beckles",
+      "side": "yes",
+      "price": 0.49,
+      "contracts": 1,
+      "cost": 0.49,
+      "fee": 0.02,
+      "model_prob": 0.555984,
+      "edge": 0.046,
+      "status": "open",
+      "payout": null,
+      "pnl": null,
+      "settled_at": null,
+      "strategy": "model",
+      "arb_group": null,
+      "surface": "Clay",
+      "bet_id": "KXITFMATCH-26DEC15BECMEN-BEC__yes"
     }
   ],
   "ledger": [
@@ -1103,6 +1175,42 @@
       "balance": 13.73,
       "note": "YES 1x Hong-Lin Fu @ 0.48",
       "entry_id": "2026-12-15T07_09_04Z_bet_-5000_137300"
+    },
+    {
+      "id": 50,
+      "ts": "2026-12-15T07:10:30Z",
+      "kind": "bet",
+      "amount": -0.59,
+      "balance": 13.14,
+      "note": "YES 1x Tomas Martinez @ 0.57",
+      "entry_id": "2026-12-15T07_10_30Z_bet_-5900_131400"
+    },
+    {
+      "id": 51,
+      "ts": "2026-12-15T07:25:04Z",
+      "kind": "bet",
+      "amount": -0.48,
+      "balance": 12.66,
+      "note": "NO 1x Enmanuel Munoz @ 0.46",
+      "entry_id": "2026-12-15T07_25_04Z_bet_-4800_126600"
+    },
+    {
+      "id": 52,
+      "ts": "2026-12-15T07:35:49Z",
+      "kind": "sell",
+      "amount": 0.34,
+      "balance": 13,
+      "note": "Sold #20 YES S D Prajwal Dev at 36c (stop loss)",
+      "entry_id": "2026-12-15T07_35_49Z_sell_3400_130000"
+    },
+    {
+      "id": 53,
+      "ts": "2026-12-15T07:51:18Z",
+      "kind": "bet",
+      "amount": -0.51,
+      "balance": 12.49,
+      "note": "YES 1x Dillon Beckles @ 0.49",
+      "entry_id": "2026-12-15T07_51_18Z_bet_-5100_124900"
     }
   ],
   "snapshots": [
@@ -1924,6 +2032,321 @@
       "open_exposure": 4.43,
       "realized": -0.8,
       "snap_id": "2026-12-15T07_08_18Z"
+    },
+    {
+      "id": 92,
+      "ts": "2026-12-15T07:10:30Z",
+      "cash": 13.14,
+      "equity": 18.795,
+      "open_exposure": 6.06,
+      "realized": -0.8,
+      "snap_id": "2026-12-15T07_10_30Z"
+    },
+    {
+      "id": 93,
+      "ts": "2026-12-15T07:12:32Z",
+      "cash": 13.14,
+      "equity": 18.815,
+      "open_exposure": 6.06,
+      "realized": -0.8,
+      "snap_id": "2026-12-15T07_12_32Z"
+    },
+    {
+      "id": 94,
+      "ts": "2026-12-15T07:14:32Z",
+      "cash": 13.14,
+      "equity": 18.825,
+      "open_exposure": 6.06,
+      "realized": -0.8,
+      "snap_id": "2026-12-15T07_14_32Z"
+    },
+    {
+      "id": 95,
+      "ts": "2026-12-15T07:16:33Z",
+      "cash": 13.14,
+      "equity": 18.825,
+      "open_exposure": 6.06,
+      "realized": -0.8,
+      "snap_id": "2026-12-15T07_16_33Z"
+    },
+    {
+      "id": 96,
+      "ts": "2026-12-15T07:18:33Z",
+      "cash": 13.14,
+      "equity": 18.785,
+      "open_exposure": 6.06,
+      "realized": -0.8,
+      "snap_id": "2026-12-15T07_18_33Z"
+    },
+    {
+      "id": 97,
+      "ts": "2026-12-15T07:20:34Z",
+      "cash": 13.14,
+      "equity": 18.825,
+      "open_exposure": 6.06,
+      "realized": -0.8,
+      "snap_id": "2026-12-15T07_20_34Z"
+    },
+    {
+      "id": 98,
+      "ts": "2026-12-15T07:22:47Z",
+      "cash": 13.14,
+      "equity": 18.815,
+      "open_exposure": 6.06,
+      "realized": -0.8,
+      "snap_id": "2026-12-15T07_22_47Z"
+    },
+    {
+      "id": 99,
+      "ts": "2026-12-15T07:24:48Z",
+      "cash": 13.14,
+      "equity": 18.78,
+      "open_exposure": 6.06,
+      "realized": -0.8,
+      "snap_id": "2026-12-15T07_24_48Z"
+    },
+    {
+      "id": 100,
+      "ts": "2026-12-15T07:27:03Z",
+      "cash": 12.66,
+      "equity": 18.89,
+      "open_exposure": 6.54,
+      "realized": -0.8,
+      "snap_id": "2026-12-15T07_27_03Z"
+    },
+    {
+      "id": 101,
+      "ts": "2026-12-15T07:29:03Z",
+      "cash": 12.66,
+      "equity": 18.86,
+      "open_exposure": 6.54,
+      "realized": -0.8,
+      "snap_id": "2026-12-15T07_29_03Z"
+    },
+    {
+      "id": 102,
+      "ts": "2026-12-15T07:31:04Z",
+      "cash": 12.66,
+      "equity": 18.86,
+      "open_exposure": 6.54,
+      "realized": -0.8,
+      "snap_id": "2026-12-15T07_31_04Z"
+    },
+    {
+      "id": 103,
+      "ts": "2026-12-15T07:33:19Z",
+      "cash": 12.66,
+      "equity": 18.785,
+      "open_exposure": 6.54,
+      "realized": -0.8,
+      "snap_id": "2026-12-15T07_33_19Z"
+    },
+    {
+      "id": 104,
+      "ts": "2026-12-15T07:35:19Z",
+      "cash": 12.66,
+      "equity": 18.74,
+      "open_exposure": 6.54,
+      "realized": -0.8,
+      "snap_id": "2026-12-15T07_35_19Z"
+    },
+    {
+      "id": 105,
+      "ts": "2026-12-15T07:37:32Z",
+      "cash": 13,
+      "equity": 18.625,
+      "open_exposure": 5.9,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T07_37_32Z"
+    },
+    {
+      "id": 106,
+      "ts": "2026-12-15T07:39:33Z",
+      "cash": 13,
+      "equity": 18.625,
+      "open_exposure": 5.9,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T07_39_33Z"
+    },
+    {
+      "id": 107,
+      "ts": "2026-12-15T07:41:34Z",
+      "cash": 13,
+      "equity": 18.62,
+      "open_exposure": 5.9,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T07_41_34Z"
+    },
+    {
+      "id": 108,
+      "ts": "2026-12-15T07:43:48Z",
+      "cash": 13,
+      "equity": 18.62,
+      "open_exposure": 5.9,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T07_43_48Z"
+    },
+    {
+      "id": 109,
+      "ts": "2026-12-15T07:45:49Z",
+      "cash": 13,
+      "equity": 18.62,
+      "open_exposure": 5.9,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T07_45_49Z"
+    },
+    {
+      "id": 110,
+      "ts": "2026-12-15T07:48:02Z",
+      "cash": 13,
+      "equity": 18.615,
+      "open_exposure": 5.9,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T07_48_02Z"
+    },
+    {
+      "id": 111,
+      "ts": "2026-12-15T07:50:02Z",
+      "cash": 13,
+      "equity": 18.615,
+      "open_exposure": 5.9,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T07_50_02Z"
+    },
+    {
+      "id": 112,
+      "ts": "2026-12-15T07:52:04Z",
+      "cash": 12.49,
+      "equity": 18.59,
+      "open_exposure": 6.41,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T07_52_04Z"
+    },
+    {
+      "id": 113,
+      "ts": "2026-12-15T07:54:19Z",
+      "cash": 12.49,
+      "equity": 18.59,
+      "open_exposure": 6.41,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T07_54_19Z"
+    },
+    {
+      "id": 114,
+      "ts": "2026-12-15T07:56:19Z",
+      "cash": 12.49,
+      "equity": 18.605,
+      "open_exposure": 6.41,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T07_56_19Z"
+    },
+    {
+      "id": 115,
+      "ts": "2026-12-15T07:58:35Z",
+      "cash": 12.49,
+      "equity": 18.62,
+      "open_exposure": 6.41,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T07_58_35Z"
+    },
+    {
+      "id": 116,
+      "ts": "2026-12-15T08:00:47Z",
+      "cash": 12.49,
+      "equity": 18.62,
+      "open_exposure": 6.41,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T08_00_47Z"
+    },
+    {
+      "id": 117,
+      "ts": "2026-12-15T08:02:47Z",
+      "cash": 12.49,
+      "equity": 18.635,
+      "open_exposure": 6.41,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T08_02_47Z"
+    },
+    {
+      "id": 118,
+      "ts": "2026-12-15T08:04:51Z",
+      "cash": 12.49,
+      "equity": 18.63,
+      "open_exposure": 6.41,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T08_04_51Z"
+    },
+    {
+      "id": 119,
+      "ts": "2026-12-15T08:07:00Z",
+      "cash": 12.49,
+      "equity": 18.59,
+      "open_exposure": 6.41,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T08_07_00Z"
+    },
+    {
+      "id": 120,
+      "ts": "2026-12-15T08:09:00Z",
+      "cash": 12.49,
+      "equity": 18.585,
+      "open_exposure": 6.41,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T08_09_00Z"
+    },
+    {
+      "id": 121,
+      "ts": "2026-12-15T08:11:00Z",
+      "cash": 12.49,
+      "equity": 18.62,
+      "open_exposure": 6.41,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T08_11_00Z"
+    },
+    {
+      "id": 122,
+      "ts": "2026-12-15T08:13:11Z",
+      "cash": 12.49,
+      "equity": 18.635,
+      "open_exposure": 6.41,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T08_13_11Z"
+    },
+    {
+      "id": 123,
+      "ts": "2026-12-15T08:15:24Z",
+      "cash": 12.49,
+      "equity": 18.635,
+      "open_exposure": 6.41,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T08_15_24Z"
+    },
+    {
+      "id": 124,
+      "ts": "2026-12-15T08:17:42Z",
+      "cash": 12.49,
+      "equity": 18.645,
+      "open_exposure": 6.41,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T08_17_42Z"
+    },
+    {
+      "id": 125,
+      "ts": "2026-12-15T08:19:42Z",
+      "cash": 12.49,
+      "equity": 18.645,
+      "open_exposure": 6.41,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T08_19_42Z"
+    },
+    {
+      "id": 126,
+      "ts": "2026-12-15T08:21:42Z",
+      "cash": 12.49,
+      "equity": 18.64,
+      "open_exposure": 6.41,
+      "realized": -1.1,
+      "snap_id": "2026-12-15T08_21_42Z"
     }
   ],
   "predictions": [

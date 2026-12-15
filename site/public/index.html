@@ -8,7 +8,7 @@
 <meta property="og:title" content="Tennis Paper Bot" />
 <meta property="og:description" content="Paper-trading bot for Kalshi ATP and WTA tennis markets with live pricing, Elo ratings, and performance tracking." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23c9f45c'/%3E%3Cpath d='M4 10c7 4 8 14 4 22M28 10c-7 4-8 14-4 22' stroke='%230b0f0d' stroke-width='2' fill='none'/%3E%3C/svg%3E" />
-<link rel="stylesheet" href="/dash.css?v=4" />
+<link rel="stylesheet" href="/dash.css?v=5" />
 </head>
 <body>
 <header class="topbar">
@@ -22,7 +22,7 @@
   </div>
   <div class="topbar-right">
     <div class="live" id="liveState"><span class="dot"></span><span id="liveText">connecting…</span></div>
-    <button id="authBtn" class="ghost">Cloud sign-in</button>
+    <button id="authBtn" class="ghost">Sign in with Google</button>
     <a class="ghost" href="/board.html">Live board</a>
     <button id="pauseBtn" class="ghost">Pause</button>
   </div>
@@ -56,6 +56,214 @@
     <div class="card-head"><h2>Open bets</h2><span class="muted" id="openSummary">—</span></div>
     <div class="table-wrap"><table id="openBets"></table></div>
     <div class="empty" id="openEmpty" hidden></div>
+  </section>
+
+  <section class="card" id="sheetsCard">
+    <div class="card-head">
+      <div class="sheets-head-left">
+        <h2>Google Sheets Archive</h2>
+        <span class="muted" id="sheetsMeta">connect Google to start</span>
+      </div>
+      <a id="sheetsOpenLink" class="ghost" href="#" target="_blank" rel="noopener noreferrer" hidden>Open in Sheets ↗</a>
+    </div>
+
+    <div id="sheetsAuthGate" class="sheets-auth-gate">
+      <div class="sheets-auth-copy">
+        <strong>Archive &amp; analyze directly in Google Sheets</strong>
+        <p id="sheetsAuthMsg" class="muted">Connect Google Drive &amp; Google Sheets to archive matches in the 'Matches' tab and bets in the 'Bets' tab, add entries, filter by surface or tournament, and calculate ROI, yield, and P&amp;L.</p>
+      </div>
+      <button type="button" id="googleWorkspaceSignInBtn" class="gsi-material-button">
+        <div class="gsi-material-button-state"></div>
+        <div class="gsi-material-button-content-wrapper">
+          <div class="gsi-material-button-icon">
+            <svg version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" style="display: block;">
+              <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
+              <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path>
+              <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path>
+              <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path>
+              <path fill="none" d="M0 0h48v48H0z"></path>
+            </svg>
+          </div>
+          <span class="gsi-material-button-contents">Sign in with Google</span>
+        </div>
+      </button>
+    </div>
+
+    <div id="sheetsWorkspace" hidden>
+      <div class="sheets-connect-grid">
+        <div class="sheets-control-group">
+          <label class="field-label" for="driveSheetSelect">Select Google Sheet from Drive</label>
+          <div class="inline-row">
+            <input type="search" id="driveSearchInput" class="input sm" placeholder="Search Drive…" aria-label="Search Drive sheets" />
+            <select id="driveSheetSelect" class="input"></select>
+            <button type="button" id="refreshDriveBtn" class="ghost">Refresh</button>
+          </div>
+        </div>
+        <div class="sheets-control-group">
+          <label class="field-label" for="sheetIdInput">Or connect by URL / Sheet ID</label>
+          <div class="inline-row">
+            <input type="text" id="sheetIdInput" class="input" placeholder="https://docs.google.com/spreadsheets/d/…" />
+            <button type="button" id="connectSheetIdBtn" class="ghost">Connect</button>
+          </div>
+        </div>
+        <div class="sheets-control-group">
+          <label class="field-label" for="newSheetTitleInput">Or create a new archive Sheet</label>
+          <div class="inline-row">
+            <input type="text" id="newSheetTitleInput" class="input" placeholder="Tennis Paper Bot Archive" />
+            <button type="button" id="createSheetBtn" class="btn-accent">Create Sheet</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="sheetsNotice" class="sheets-notice" hidden></div>
+
+      <div id="sheetsConnectedBar" class="sheets-connected-bar" hidden>
+        <div class="sheets-connected-info">
+          <span class="pill yes">CONNECTED</span>
+          <strong id="connectedSheetTitle">—</strong>
+          <span class="muted">Tabs: 'Matches' &amp; 'Bets'</span>
+        </div>
+        <div class="inline-row">
+          <button type="button" id="archiveBotBtn" class="btn-accent">Archive Bot Data</button>
+          <button type="button" id="reloadSheetBtn" class="ghost">Reload Sheet</button>
+          <button type="button" id="toggleAddMatchBtn" class="ghost">+ Add Match</button>
+          <button type="button" id="toggleAddBetBtn" class="ghost">+ Add Bet</button>
+        </div>
+      </div>
+
+      <div id="initTabsBanner" class="sheets-init-banner" hidden>
+        <span id="initTabsText"></span>
+        <button type="button" id="initTabsBtn" class="btn-accent">Initialize Tabs</button>
+      </div>
+
+      <div id="addMatchPanel" class="sheet-form-panel" hidden>
+        <h3>Add Match to 'Matches' tab</h3>
+        <form id="addMatchForm" class="sheet-form-grid">
+          <label>Date <input type="date" id="matchFormDate" class="input" required /></label>
+          <label>Tournament <input type="text" id="matchFormTournament" list="sheetTournamentSuggestions" class="input" placeholder="e.g. ATP Roland Garros" required /></label>
+          <label>Surface
+            <select id="matchFormSurface" class="input">
+              <option value="Hard">Hard</option>
+              <option value="Clay">Clay</option>
+              <option value="Grass">Grass</option>
+              <option value="Carpet">Carpet</option>
+            </select>
+          </label>
+          <label>Tour
+            <select id="matchFormTour" class="input">
+              <option value="ATP">ATP</option>
+              <option value="WTA">WTA</option>
+              <option value="Challenger">Challenger</option>
+              <option value="ITF">ITF</option>
+            </select>
+          </label>
+          <label>Player A <input type="text" id="matchFormPlayerA" class="input" placeholder="Player A" required /></label>
+          <label>Player B <input type="text" id="matchFormPlayerB" class="input" placeholder="Player B" required /></label>
+          <label>Winner <input type="text" id="matchFormWinner" class="input" placeholder="Optional" /></label>
+          <label>Score <input type="text" id="matchFormScore" class="input" placeholder="e.g. 6-4, 7-5" /></label>
+          <label>Status
+            <select id="matchFormStatus" class="input">
+              <option value="scheduled">scheduled</option>
+              <option value="live">live</option>
+              <option value="settled">settled</option>
+            </select>
+          </label>
+          <label class="span-2">Notes <input type="text" id="matchFormNotes" class="input" placeholder="Optional notes" /></label>
+          <div class="form-actions span-full">
+            <button type="submit" class="btn-accent">Save to 'Matches' tab</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="addBetPanel" class="sheet-form-panel" hidden>
+        <h3>Add Bet to 'Bets' tab</h3>
+        <form id="addBetForm" class="sheet-form-grid">
+          <label>Date <input type="date" id="betFormDate" class="input" required /></label>
+          <label>Tournament <input type="text" id="betFormTournament" list="sheetTournamentSuggestions" class="input" placeholder="e.g. ATP Rome" required /></label>
+          <label>Surface
+            <select id="betFormSurface" class="input">
+              <option value="Hard">Hard</option>
+              <option value="Clay">Clay</option>
+              <option value="Grass">Grass</option>
+              <option value="Carpet">Carpet</option>
+            </select>
+          </label>
+          <label>Tour
+            <select id="betFormTour" class="input">
+              <option value="ATP">ATP</option>
+              <option value="WTA">WTA</option>
+              <option value="Challenger">Challenger</option>
+              <option value="ITF">ITF</option>
+            </select>
+          </label>
+          <label>Match <input type="text" id="betFormMatch" class="input" placeholder="e.g. Alcaraz vs Sinner" /></label>
+          <label>Player Pick <input type="text" id="betFormPlayer" class="input" placeholder="Player name" required /></label>
+          <label>Side
+            <select id="betFormSide" class="input">
+              <option value="yes">YES</option>
+              <option value="no">NO</option>
+            </select>
+          </label>
+          <label>Price (¢) <input type="number" id="betFormPrice" class="input" min="1" max="99" step="1" placeholder="52" required /></label>
+          <label>Contracts <input type="number" id="betFormContracts" class="input" min="1" step="1" value="2" required /></label>
+          <label>Fee ($) <input type="number" id="betFormFee" class="input" min="0" step="0.01" placeholder="auto" /></label>
+          <label>Status
+            <select id="betFormStatus" class="input">
+              <option value="open">open</option>
+              <option value="won">won</option>
+              <option value="lost">lost</option>
+              <option value="sold">sold</option>
+            </select>
+          </label>
+          <label>Payout ($) <input type="number" id="betFormPayout" class="input" min="0" step="0.01" placeholder="auto if won/lost" /></label>
+          <label class="span-2">Notes <input type="text" id="betFormNotes" class="input" placeholder="Optional strategy / notes" /></label>
+          <div id="addBetPreview" class="muted span-full">Enter price (1–99¢) and contracts to preview stake, fee, and P&amp;L.</div>
+          <div class="form-actions span-full">
+            <button type="submit" class="btn-accent">Save to 'Bets' tab</button>
+          </div>
+        </form>
+      </div>
+
+      <datalist id="sheetTournamentSuggestions"></datalist>
+
+      <div id="sheetsContentArea" hidden>
+        <div class="sheets-filter-bar">
+          <div class="inline-row">
+            <label class="field-label inline" for="sheetFilterSurface">Surface</label>
+            <select id="sheetFilterSurface" class="input sm"></select>
+            <label class="field-label inline" for="sheetFilterTournament">Tournament</label>
+            <select id="sheetFilterTournament" class="input"></select>
+            <input type="search" id="sheetFilterSearch" class="input sm" placeholder="Search match or player…" aria-label="Filter sheet entries" />
+            <button type="button" id="sheetFilterReset" class="ghost">Reset</button>
+          </div>
+        </div>
+
+        <div class="sheet-kpis">
+          <article class="kpi"><span class="label">Sheet P&amp;L</span><strong id="sheetKpiPnl">—</strong><span class="hint" id="sheetKpiPnlHint">—</span></article>
+          <article class="kpi"><span class="label">Yield</span><strong id="sheetKpiYield">—</strong><span class="hint" id="sheetKpiYieldHint">—</span></article>
+          <article class="kpi"><span class="label">Overall ROI</span><strong id="sheetKpiRoi">—</strong><span class="hint" id="sheetKpiRoiHint">—</span></article>
+          <article class="kpi"><span class="label">Win rate</span><strong id="sheetKpiWinRate">—</strong><span class="hint" id="sheetKpiWinHint">—</span></article>
+          <article class="kpi"><span class="label">Archived</span><strong id="sheetKpiCounts">—</strong><span class="hint" id="sheetKpiOpenHint">—</span></article>
+        </div>
+
+        <div id="sheetSurfaceStrip" class="surface-strip" hidden></div>
+
+        <div class="sheet-tabs-nav">
+          <button type="button" id="tabBetsBtn" class="tab-btn active">Bets tab (0)</button>
+          <button type="button" id="tabMatchesBtn" class="tab-btn">Matches tab (0)</button>
+        </div>
+
+        <div id="sheetBetsWrap">
+          <div class="table-wrap scroll"><table id="sheetBetsTable"></table></div>
+          <div class="empty" id="sheetBetsEmpty" hidden></div>
+        </div>
+
+        <div id="sheetMatchesWrap" hidden>
+          <div class="table-wrap scroll"><table id="sheetMatchesTable"></table></div>
+          <div class="empty" id="sheetMatchesEmpty" hidden></div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section class="card" id="liveCard">
@@ -113,7 +321,7 @@
       <div><span class="rule-num">2</span><p>The model turns the strength gap into a win probability for each player.</p></div>
       <div><span class="rule-num">3</span><p>The bot buys the side whose probability beats the live price by at least the edge threshold.</p></div>
       <div><span class="rule-num">4</span><p>Stake is fractional Kelly, capped per bet. It settles each bet from the Kalshi result and records everything.</p></div>
-      <div><span class="rule-num">5</span><p>It holds a bet while the model still sees value. It sells at +25% once that edge is gone, and stops out at −50% pre-match if value remains (or −40% in-play / once edge is gone).</p></div>
+      <div><span class="rule-num">5</span><p>It holds pre-match bets to settlement while taking profit at +25% once the edge is gone, and only stops multi-contract in-play bets out at −65% if the edge breaks.</p></div>
     </div>
     <p class="fineprint" id="paramsLine"></p>
     <div class="downloads">
@@ -131,7 +339,19 @@
 <footer>
   <span>Paper trading only. No guarantee of winning. Past results do not predict future results.</span>
 </footer>
-<script type="module" src="/dash.js?v=5"></script>
+<div id="confirmModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="modal-card">
+    <h2 id="confirmTitle">Confirm update</h2>
+    <p id="confirmDesc" class="muted"></p>
+    <ul id="confirmDetails" class="modal-details" hidden></ul>
+    <div class="modal-actions">
+      <button type="button" id="confirmCancel" class="ghost">Cancel</button>
+      <button type="button" id="confirmOk" class="btn-accent">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/dash.js?v=6"></script>
 <script type="module" src="/surface-chart.js"></script>
 </body>
 </html>

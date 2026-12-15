@@ -19,23 +19,26 @@ export const MIN_PRICE = 0.04;
 export const MIN_PREMATCH_PRICE = 0.45;
 export const MAX_PRICE = 0.92;
 export const KELLY_FRACTION = envNum("KELLY_FRACTION", 0.35);
-export const MAX_STAKE_FRACTION = 0.06;
+export const MAX_STAKE_FRACTION = 0.09;
 export const MIN_STAKE = envNum("MIN_STAKE", 0.25);
 export const MAX_OPEN_BETS = 30;
-export const MAX_PREMATCH_BETS = 10;
+export const MAX_PREMATCH_BETS = 6;
 export const LIVE_CASH_RESERVE_FRACTION = 0.45;
 export const MAX_SPREAD_CENTS = 12;
+export const MAX_PREMATCH_SPREAD_CENTS = 6;
 export const MIN_ARB_EDGE = 0.02;
 export const MIN_ARB_PROFIT = 0.02;
 export const MAX_ARB_STAKE_FRACTION = 0.08;
 export const MIN_MINUTES_TO_CLOSE = 30;
 export const MIN_VOLUME_CONTRACTS = 1;
+export const MIN_PREMATCH_VOLUME = 25;
+export const MIN_ELO_EDGE_CONFIRM = 0.01;
 
-// Exit rules: a paper position is sold before the result when it hits a stop,
-// or when it is well in profit and the model no longer sees an edge.
+// Exit rules: a paper position is sold before the result only on a severe
+// in-play collapse (multi-contract, edge gone) or when well in profit with edge gone.
 export const TAKE_PROFIT_RETURN = 0.25; // +25% of the money at risk
-export const STOP_LOSS_RETURN = 0.4; // -40% standard stop (live or when edge is gone)
-export const STOP_LOSS_VALUE_RETURN = 0.5; // -50% pre-match stop when model still sees edge
+export const STOP_LOSS_RETURN = 0.65; // -65% live in-play stop (2+ contracts, edge gone)
+export const STOP_LOSS_VALUE_RETURN = 0.65; // alias kept for compatibility
 export const HOLD_EDGE = 0.05; // still 5c of edge: hold, do not sell
 
 export const BETA_DEFAULT = 1.0;

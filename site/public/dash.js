@@ -11,8 +11,9 @@ import {
   signInCloud,
   signOutCloud,
 } from "./firebase-sync.js";
+import { initSheetsWorkspace, notifyBotStateForSheets } from "./sheets-sync.js";
 
-let cloudSyncState = { signedIn: false, syncing: false, synced: false, error: null };
+let cloudSyncState = { signedIn: false, workspaceConnected: false, hasFirestore: false, syncing: false, synced: false, error: null };
 let lastBackupSig = "";
 
 function render(state) {
@@ -68,33 +69,38 @@ function render(state) {
 
   const p = state.params;
   $("paramsLine").textContent =
-    `Rules: pre-match net edge ≥ ${fmtPct(p.min_edge, 1)} (lock ≥ ${fmtPct(p.min_lock_edge ?? 0.03, 1)} · live ≥ ${fmtPct(
+    `Rules: pre-match net edge ≥ ${fmtPct(p.min_edge, 1)} with Elo confirm ≥ +${fmtPct(
+      p.min_elo_edge_confirm ?? 0.01,
+      1
+    )} (lock ≥ ${fmtPct(p.min_lock_edge ?? 0.03, 1)} · live ≥ ${fmtPct(
       p.min_live_edge ?? 0.025,
       1
     )} · arb ≥ ${fmtPct(p.min_arb_edge ?? 0.02, 1)}) · pre-match ${fmtPct(p.min_prematch_price ?? p.min_price)}–${fmtPct(
       p.max_price
-    )} (max ${p.max_prematch_bets ?? 10}) · ` +
+    )} (max ${p.max_prematch_bets ?? 6}, vol ≥ ${p.min_prematch_volume ?? 25}) · ` +
     `live/arb ${fmtPct(p.min_price)}–97% · ${fmtPct(p.live_cash_reserve ?? 0.45)} cash reserve for live/arb · ` +
-    `max spread ${p.max_spread_cents ?? 12}¢ · ${Math.round((p.kelly_fraction ?? 0.35) * 100)}% Kelly capped at ${fmtPct(
-      p.max_stake_fraction,
-      1
-    )} of equity · max ${p.max_open_bets} open bets · ` +
+    `max spread ${p.max_prematch_spread_cents ?? 6}¢ pre / ${p.max_spread_cents ?? 12}¢ live · ${Math.round(
+      (p.kelly_fraction ?? 0.35) * 100
+    )}% Kelly capped at ${fmtPct(p.max_stake_fraction, 1)} of equity · max ${p.max_open_bets} open bets · ` +
     `pre-match ≥ ${p.min_minutes_to_close >= 60 ? `${Math.round(p.min_minutes_to_close / 60)}h` : `${p.min_minutes_to_close}m`} before close · ` +
-    `sell at +${fmtPct(p.take_profit_return, 0)} when edge is gone · stop at −${fmtPct(
-      p.stop_loss_value_return ?? p.stop_loss_return,
+    `sell at +${fmtPct(p.take_profit_return, 0)} when edge is gone · stop multi-contract in-play bets at −${fmtPct(
+      p.stop_loss_return,
       0
-    )} pre-match with value or −${fmtPct(p.stop_loss_return, 0)} otherwise · Kalshi fees included (7% × p × (1-p)).`;
+    )} if edge breaks · Kalshi fees included (7% × p × (1-p)).`;
 
   const notice = $("notice");
   if (state.account && state.account.error) {
     notice.textContent = `Kalshi account: ${state.account.error} — paper trading continues.`;
   } else if (cloudSyncState.error) {
-    notice.textContent = `Simulated ${fmtMoney(bank.starting)} bankroll · Cloud sync paused (${cloudSyncState.error}) — click "Sync retry".`;
+    notice.textContent = `Simulated ${fmtMoney(bank.starting)} bankroll · Sync paused (${cloudSyncState.error}) — click "Sync retry".`;
+  } else if (cloudSyncState.signedIn && cloudSyncState.workspaceConnected) {
+    notice.textContent = `Simulated ${fmtMoney(bank.starting)} bankroll · Google account connected — Google Sheets archiving & Drive access active.`;
   } else if (cloudSyncState.signedIn && cloudSyncState.synced) {
-    notice.textContent = `Simulated ${fmtMoney(bank.starting)} bankroll · Cloud sync active — all bets & history stay synced across Preview and Published.`;
+    notice.textContent = `Simulated ${fmtMoney(bank.starting)} bankroll · Cloud sync active.`;
   } else {
-    notice.textContent = `Simulated ${fmtMoney(bank.starting)} bankroll. Click "Cloud sign-in" to sync all bets, win/loss stats, and history across Preview, Published, and refreshes.`;
+    notice.textContent = `Simulated ${fmtMoney(bank.starting)} bankroll · Local archive active. Sign in with Google to connect Google Sheets & Drive.`;
   }
+  notifyBotStateForSheets(state);
   notifyStateRendered(state);
   if (state.bankroll && state.bankroll.total_bets > 0) {
     const sig = `${bank.total_bets}|${bank.settled_bets}|${bank.cash}|${state.paused}|${state.equity_curve?.length || 0}|${state.learning?.samples || 0}`;
@@ -191,7 +197,7 @@ if (authBtn) {
     try {
       if (cloudSyncState.error && isCloudSignedIn()) {
         await forceSyncNow();
-      } else if (isCloudSignedIn()) {
+      } else if (isCloudSignedIn() && cloudSyncState.workspaceConnected) {
         await signOutCloud();
       } else {
         await signInCloud();
@@ -204,19 +210,31 @@ if (authBtn) {
   });
 }
 
+initSheetsWorkspace();
+
 initFirebaseSync({
   onRemoteUpdate: () => refresh(),
-  onAuthStatus: ({ signedIn, syncing, synced, error, user }) => {
-    cloudSyncState = { signedIn: Boolean(signedIn), syncing: Boolean(syncing), synced: Boolean(synced), error: error || null };
+  onAuthStatus: ({ signedIn, workspaceConnected, hasFirestore, syncing, synced, error, user }) => {
+    cloudSyncState = {
+      signedIn: Boolean(signedIn),
+      workspaceConnected: Boolean(workspaceConnected),
+      hasFirestore: Boolean(hasFirestore),
+      syncing: Boolean(syncing),
+      synced: Boolean(synced),
+      error: error || null,
+    };
     if (!authBtn) return;
     if (!signedIn) {
-      authBtn.textContent = "Cloud sign-in";
-      authBtn.title = "Sign in with Google to save bets and sync across Preview & Published site";
+      authBtn.textContent = "Sign in with Google";
+      authBtn.title = "Sign in with Google to connect Google Sheets & Drive";
       return;
     }
-    const label = (user?.displayName || user?.email || "Synced").split(" ")[0];
-    authBtn.textContent = syncing ? "Syncing…" : error ? "Sync retry" : `Synced · ${label}`;
-    authBtn.title = error ? `Cloud sync error: ${error}` : `Signed in as ${user?.email || "Google user"} (click to sign out)`;
+    const label = (user?.displayName || user?.email || "Google").split(" ")[0];
+    if (syncing) authBtn.textContent = "Syncing…";
+    else if (error) authBtn.textContent = "Sync retry";
+    else if (!workspaceConnected) authBtn.textContent = `Connect Sheets · ${label}`;
+    else authBtn.textContent = `Google · ${label}`;
+    authBtn.title = error ? `Sync error: ${error}` : `Signed in as ${user?.email || "Google user"}`;
   },
 }).catch((err) => console.warn("Cloud sync init failed:", err.message));
 

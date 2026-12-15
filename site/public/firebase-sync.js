@@ -1,4 +1,5 @@
-// Client-side Firebase Auth (Google) and Firestore cloud persistence & cross-instance sync.
+// Client-side Firebase Auth (Google), in-memory Workspace OAuth token management,
+// and optional Firestore cloud persistence & cross-instance sync.
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js";
 import {
   getAuth,
@@ -25,6 +26,14 @@ import {
   writeBatch,
 } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js";
 
+export const WORKSPACE_SCOPES = Object.freeze([
+  "https://www.googleapis.com/auth/drive",
+  "https://www.googleapis.com/auth/drive.file",
+  "https://www.googleapis.com/auth/drive.readonly",
+  "https://www.googleapis.com/auth/spreadsheets",
+  "https://www.googleapis.com/auth/spreadsheets.readonly",
+]);
+
 export const OperationType = Object.freeze({
   CREATE: "create",
   UPDATE: "update",
@@ -37,9 +46,13 @@ export const OperationType = Object.freeze({
 let app = null;
 let auth = null;
 let db = null;
+let hasFirestore = false;
 let googleProvider = null;
 let currentUser = null;
 let authReady = false;
+let isSigningIn = false;
+// Store the Google Workspace OAuth access token strictly in memory (never web storage).
+let cachedAccessToken = null;
 let initPromise = null;
 let syncInFlight = false;
 let pendingSync = false;
@@ -51,11 +64,48 @@ let cachedUid = null;
 let cachedCloud = null;
 let unsubPortfolio = null;
 let onRemoteChange = null;
-let onStatusChange = null;
+const statusListeners = new Set();
 
 const TAB_ID = Math.random().toString(36).slice(2, 8);
 const SOURCE_ID = `${(typeof location !== "undefined" ? location.host : "browser").slice(0, 50) || "browser"}_${TAB_ID}`;
 const FULL_PULL_TTL_MS = 5 * 60 * 1000;
+
+function emitStatus(patch = {}) {
+  const payload = {
+    signedIn: Boolean(currentUser),
+    workspaceConnected: Boolean(cachedAccessToken),
+    hasFirestore,
+    syncing: false,
+    synced: false,
+    error: null,
+    user: currentUser,
+    ...patch,
+  };
+  for (const listener of statusListeners) {
+    try {
+      listener(payload);
+    } catch (err) {
+      console.warn("Auth status listener error:", err);
+    }
+  }
+}
+
+export function onAuthStatusChange(listener) {
+  if (typeof listener !== "function") return () => {};
+  statusListeners.add(listener);
+  if (authReady) {
+    listener({
+      signedIn: Boolean(currentUser),
+      workspaceConnected: Boolean(cachedAccessToken),
+      hasFirestore,
+      syncing: syncInFlight,
+      synced: hasFirestore && Boolean(currentUser && cachedUid === currentUser?.uid),
+      error: null,
+      user: currentUser,
+    });
+  }
+  return () => statusListeners.delete(listener);
+}
 
 function handleFirestoreError(error, operationType, path) {
   const errInfo = {
@@ -80,6 +130,7 @@ function handleFirestoreError(error, operationType, path) {
 }
 
 async function testConnection() {
+  if (!db || !hasFirestore) return;
   try {
     await getDocFromServer(doc(db, "test", "connection"));
   } catch (error) {
@@ -255,13 +306,12 @@ function stateSignature(localData) {
 }
 
 export async function syncWithCloud(options = {}) {
-  if (!authReady || !currentUser || !db) return null;
+  if (!authReady || !currentUser || !db || !hasFirestore) return null;
   if (!currentUser.emailVerified) {
-    onStatusChange?.({
+    emitStatus({
       signedIn: true,
       syncing: false,
       error: "Verified Google email required for cloud sync",
-      user: currentUser,
     });
     return null;
   }
@@ -273,7 +323,7 @@ export async function syncWithCloud(options = {}) {
   syncInFlight = true;
   const uid = currentUser.uid;
   try {
-    onStatusChange?.({ signedIn: true, syncing: true, user: currentUser });
+    emitStatus({ signedIn: true, syncing: true });
     const userRef = doc(db, "users", uid);
     let userSnap;
     try {
@@ -320,7 +370,6 @@ export async function syncWithCloud(options = {}) {
       };
       lastFullPullTs = Date.now();
 
-      // Step A: Restore any cloud bets/ledger/snapshots/predictions missing or stale locally.
       const localBetMap = new Map((localData.bets || []).map((b) => [b.bet_id, b]));
       const localLedgerIds = new Set((localData.ledger || []).map((l) => l.entry_id));
       const localSnapIds = new Set((localData.snapshots || []).map((s) => s.snap_id));
@@ -376,7 +425,6 @@ export async function syncWithCloud(options = {}) {
       }
     }
 
-    // Step B: Ensure root portfolio document exists first (Master Gate).
     const prevSeq = profileData ? Number(profileData.syncSeq) || 0 : 0;
     const ops = [];
     const cacheUpdates = [];
@@ -501,7 +549,7 @@ export async function syncWithCloud(options = {}) {
     }
 
     lastPushedSignature = sig;
-    onStatusChange?.({ signedIn: true, syncing: false, synced: true, user: currentUser });
+    emitStatus({ signedIn: true, syncing: false, synced: true });
     return localData;
   } finally {
     syncInFlight = false;
@@ -517,6 +565,7 @@ export async function syncWithCloud(options = {}) {
 }
 
 function attachPortfolioListener(uid) {
+  if (!db || !hasFirestore) return;
   if (unsubPortfolio) {
     unsubPortfolio();
     unsubPortfolio = null;
@@ -545,8 +594,8 @@ function attachPortfolioListener(uid) {
 }
 
 export async function initFirebaseSync({ onRemoteUpdate, onAuthStatus } = {}) {
-  onRemoteChange = onRemoteUpdate || null;
-  onStatusChange = onAuthStatus || null;
+  if (onRemoteUpdate) onRemoteChange = onRemoteUpdate;
+  if (onAuthStatus) statusListeners.add(onAuthStatus);
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
@@ -554,10 +603,17 @@ export async function initFirebaseSync({ onRemoteUpdate, onAuthStatus } = {}) {
     if (!res.ok) throw new Error(`Firebase config HTTP ${res.status}`);
     const firebaseConfig = await res.json();
     app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-    db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    hasFirestore = Boolean(firebaseConfig.firestoreDatabaseId);
+    db = hasFirestore ? getFirestore(app, firebaseConfig.firestoreDatabaseId) : null;
     auth = getAuth(app);
+
     googleProvider = new GoogleAuthProvider();
-    if (typeof window !== "undefined") {
+    for (const scope of WORKSPACE_SCOPES) {
+      googleProvider.addScope(scope);
+    }
+    googleProvider.setCustomParameters({ include_granted_scopes: "true" });
+
+    if (typeof window !== "undefined" && hasFirestore) {
       testConnection();
     }
 
@@ -574,14 +630,22 @@ export async function initFirebaseSync({ onRemoteUpdate, onAuthStatus } = {}) {
       cachedUid = null;
       cachedCloud = null;
       if (user) {
-        attachPortfolioListener(user.uid);
-        onStatusChange?.({ signedIn: true, syncing: true, user });
-        syncWithCloud({ forcePull: true }).catch((err) => {
-          console.error(err);
-          onStatusChange?.({ signedIn: true, syncing: false, error: err.message, user });
-        });
+        if (!isSigningIn && !cachedAccessToken) {
+          cachedAccessToken = null;
+        }
+        if (hasFirestore) {
+          attachPortfolioListener(user.uid);
+          emitStatus({ signedIn: true, syncing: true });
+          syncWithCloud({ forcePull: true }).catch((err) => {
+            console.error(err);
+            emitStatus({ signedIn: true, syncing: false, error: err.message });
+          });
+        } else {
+          emitStatus({ signedIn: true, syncing: false, synced: Boolean(cachedAccessToken) });
+        }
       } else {
-        onStatusChange?.({ signedIn: false, syncing: false, user: null });
+        cachedAccessToken = null;
+        emitStatus({ signedIn: false, syncing: false, synced: false });
       }
     });
   })();
@@ -591,7 +655,24 @@ export async function initFirebaseSync({ onRemoteUpdate, onAuthStatus } = {}) {
 
 export async function signInCloud() {
   if (!auth || !googleProvider) await initFirebaseSync();
-  return signInWithPopup(auth, googleProvider);
+  isSigningIn = true;
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    if (credential?.accessToken) {
+      cachedAccessToken = credential.accessToken;
+    }
+    currentUser = result.user;
+    emitStatus({
+      signedIn: true,
+      workspaceConnected: Boolean(cachedAccessToken),
+      syncing: hasFirestore,
+      synced: !hasFirestore && Boolean(cachedAccessToken),
+    });
+    return { user: result.user, accessToken: cachedAccessToken };
+  } finally {
+    isSigningIn = false;
+  }
 }
 
 export async function signOutCloud() {
@@ -600,17 +681,32 @@ export async function signOutCloud() {
     unsubPortfolio();
     unsubPortfolio = null;
   }
+  cachedAccessToken = null;
   cachedUid = null;
   cachedCloud = null;
   return signOut(auth);
 }
 
+export function getAccessToken() {
+  return cachedAccessToken;
+}
+
+export function clearAccessToken() {
+  cachedAccessToken = null;
+  emitStatus({ signedIn: Boolean(currentUser), workspaceConnected: false, synced: false });
+}
+
+export function getCurrentUser() {
+  return currentUser;
+}
+
 export async function forceSyncNow() {
+  if (!hasFirestore) return null;
   return syncWithCloud({ forcePull: true });
 }
 
 export function notifyStateRendered(state) {
-  if (!authReady || !currentUser || syncInFlight) return;
+  if (!hasFirestore || !authReady || !currentUser || syncInFlight) return;
   const b = state?.bankroll || {};
   const curve = state?.equity_curve || [];
   const lastSnapTs = curve.length ? curve[curve.length - 1].ts : "";

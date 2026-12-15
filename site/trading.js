@@ -8,7 +8,6 @@ import {
   MAX_OPEN_BETS,
   MAX_PREMATCH_BETS,
   STOP_LOSS_RETURN,
-  STOP_LOSS_VALUE_RETURN,
   TAKE_PROFIT_RETURN,
 } from "./config.js";
 import { all, cashBalance, log, realizedPnl, round, run } from "./db.js";
@@ -63,9 +62,9 @@ export function exitDecision(bet, row, modelProb) {
     row.ask !== null && row.ask !== undefined && row.bid !== null && row.bid !== undefined ? row.ask - row.bid : 0;
   const midCents = row.mid !== null && row.mid !== undefined ? (bet.side === "yes" ? row.mid : 100 - row.mid) : cents;
   const midRet = stake ? round(((Number(bet.contracts) * midCents) / 100 - stake) / stake, 4) : ret;
-  const keepPreMatchEdge = row.match_state !== "in" && edgeNow !== null && edgeNow >= HOLD_EDGE;
-  const stopThreshold = keepPreMatchEdge ? STOP_LOSS_VALUE_RETURN : STOP_LOSS_RETURN;
-  if (ret <= -stopThreshold && (spread <= 25 || midRet <= -stopThreshold)) {
+  const isLive = row.match_state === "in";
+  const canStopLoss = isLive && Number(bet.contracts) >= 2 && (edgeNow === null || edgeNow < 0.02);
+  if (canStopLoss && ret <= -STOP_LOSS_RETURN && (spread <= 25 || midRet <= -STOP_LOSS_RETURN)) {
     return { sell: true, reason: "stop loss", cents, value, pnl, ret, edgeNow };
   }
   if (ret >= TAKE_PROFIT_RETURN && edgeNow !== null && edgeNow < HOLD_EDGE) {
@@ -138,16 +137,21 @@ export async function recordPredictions(env, data, stamp) {
   let written = 0;
   for (let start = 0; start < rows.length; start += 40) {
     const chunk = rows.slice(start, start + 40);
-    const statements = chunk.map((row) =>
-      env.DB.prepare(
+    const statements = chunk.map((row) => {
+      const isFreshPrematch =
+        row.match_state !== "in" &&
+        row.match_state !== "post" &&
+        (row.mid === null || row.mid === undefined || (row.mid > 2 && row.mid < 98));
+      return env.DB.prepare(
         `INSERT INTO predictions(market_ticker, event_ticker, tour, event_title, player, opponent,
             side_skill_diff, model_prob, market_price, close_time, match_time, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(market_ticker) DO UPDATE SET
             event_title = excluded.event_title, player = excluded.player, opponent = excluded.opponent,
-            side_skill_diff = excluded.side_skill_diff, model_prob = excluded.model_prob,
-            market_price = excluded.market_price, close_time = excluded.close_time,
-            match_time = excluded.match_time, updated_at = excluded.updated_at`
+            side_skill_diff = CASE WHEN predictions.model_prob IS NULL OR ? = 1 THEN excluded.side_skill_diff ELSE predictions.side_skill_diff END,
+            model_prob = CASE WHEN predictions.model_prob IS NULL OR ? = 1 THEN excluded.model_prob ELSE predictions.model_prob END,
+            market_price = CASE WHEN predictions.model_prob IS NULL OR ? = 1 THEN excluded.market_price ELSE predictions.market_price END,
+            close_time = excluded.close_time, match_time = excluded.match_time, updated_at = excluded.updated_at`
       ).bind(
         row.ticker,
         row.event_ticker,
@@ -160,9 +164,12 @@ export async function recordPredictions(env, data, stamp) {
         row.mid,
         row.close_time,
         row.match_time || null,
-        stamp
-      )
-    );
+        stamp,
+        isFreshPrematch ? 1 : 0,
+        isFreshPrematch ? 1 : 0,
+        isFreshPrematch ? 1 : 0
+      );
+    });
     await env.DB.batch(statements);
     written += chunk.length;
   }

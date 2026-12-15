@@ -8,16 +8,19 @@ import {
   LIVE_CASH_RESERVE_FRACTION,
   MAX_OPEN_BETS,
   MAX_PREMATCH_BETS,
+  MAX_PREMATCH_SPREAD_CENTS,
   MAX_PRICE,
   MAX_SPREAD_CENTS,
   MAX_STAKE_FRACTION,
   MIN_ARB_EDGE,
   MIN_ARB_PROFIT,
   MIN_EDGE,
+  MIN_ELO_EDGE_CONFIRM,
   MIN_LIVE_EDGE,
   MIN_LOCK_EDGE,
   MIN_MINUTES_TO_CLOSE,
   MIN_PREMATCH_PRICE,
+  MIN_PREMATCH_VOLUME,
   MIN_PRICE,
   STARTING_BANKROLL,
   STOP_LOSS_RETURN,
@@ -156,10 +159,26 @@ export async function buildState(env, data) {
     await all(
       env,
       `SELECT market_ticker, event_title, tour, player, model_prob, market_price, close_time, updated_at
-       FROM predictions WHERE outcome IS NULL AND model_prob IS NOT NULL AND market_price IS NOT NULL
-       ORDER BY (model_prob - market_price / 100.0) DESC LIMIT 40`
+       FROM predictions WHERE outcome IS NULL AND model_prob IS NOT NULL AND market_price IS NOT NULL`
     )
-  ).map((row) => ({ ...row, edge: round(Number(row.model_prob) - Number(row.market_price) / 100, 4) }));
+  )
+    .map((row) => {
+      const live = extra.get(row.market_ticker);
+      const modelProb =
+        live && live.model_prob !== null && live.model_prob !== undefined
+          ? Number(live.model_prob)
+          : Number(row.model_prob);
+      const marketPrice =
+        live && live.mid !== null && live.mid !== undefined ? Number(live.mid) : Number(row.market_price);
+      return {
+        ...row,
+        model_prob: modelProb,
+        market_price: marketPrice,
+        edge: round(modelProb - marketPrice / 100, 4),
+      };
+    })
+    .sort((a, b) => b.edge - a.edge)
+    .slice(0, 40);
 
   const trackedRow = await one(env, "SELECT COUNT(*) AS n FROM predictions");
   const logs = await all(env, "SELECT ts, level, message FROM log ORDER BY id DESC LIMIT 80");
@@ -262,6 +281,9 @@ export async function buildState(env, data) {
       max_prematch_bets: MAX_PREMATCH_BETS,
       live_cash_reserve: LIVE_CASH_RESERVE_FRACTION,
       max_spread_cents: MAX_SPREAD_CENTS,
+      max_prematch_spread_cents: MAX_PREMATCH_SPREAD_CENTS,
+      min_prematch_volume: MIN_PREMATCH_VOLUME,
+      min_elo_edge_confirm: MIN_ELO_EDGE_CONFIRM,
       min_minutes_to_close: MIN_MINUTES_TO_CLOSE,
       take_profit_return: TAKE_PROFIT_RETURN,
       stop_loss_return: STOP_LOSS_RETURN,

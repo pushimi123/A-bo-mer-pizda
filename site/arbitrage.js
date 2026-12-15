@@ -6,6 +6,12 @@ import { feeCents } from "./pricing.js";
 
 // Compute short-term price & orderbook momentum from Kalshi market snapshot + rolling ticks.
 export function marketMomentum(row, prevTick) {
+  const spread =
+    row.ask !== null && row.ask !== undefined && row.bid !== null && row.bid !== undefined ? row.ask - row.bid : 0;
+  if (spread > 6) {
+    return { adjust: 0, priceDelta: 0, imbalance: 0 };
+  }
+
   let priceDelta = 0;
   const baseline = prevTick ? (prevTick.anchor_mid ?? prevTick.mid) : null;
   if (baseline !== null && baseline !== undefined && row.mid !== null && row.mid !== undefined) {
@@ -17,11 +23,11 @@ export function marketMomentum(row, prevTick) {
   const bidSize = Number(row.bid_size) || 0;
   const askSize = Number(row.ask_size) || 0;
   const totalDepth = bidSize + askSize;
-  const imbalance = totalDepth >= 10 ? (bidSize - askSize) / totalDepth : 0;
+  const imbalance = totalDepth >= 100 ? (bidSize - askSize) / totalDepth : 0;
 
-  // Bounded logit adjustment: strong orderbook imbalance + short-term price steam.
-  const steamBoost = Math.max(-0.1, Math.min(0.1, (priceDelta / 100) * 1.2));
-  const obBoost = Math.max(-0.08, Math.min(0.08, imbalance * 0.1));
+  // Tightly bounded logit adjustment: only meaningful on tight-spread, high-depth books.
+  const steamBoost = Math.max(-0.04, Math.min(0.04, (priceDelta / 100) * 0.6));
+  const obBoost = Math.max(-0.03, Math.min(0.03, imbalance * 0.04));
   const adjust = round(steamBoost + obBoost, 4);
 
   return {

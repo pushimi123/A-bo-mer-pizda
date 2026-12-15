@@ -11,6 +11,16 @@ import { quote, skillFromFutures, tierK } from "./pricing.js";
 import { evaluate } from "./model.js";
 import { skillAdjustment } from "./signals.js";
 import { exitDecision } from "./trading.js";
+import {
+  BETS_HEADERS,
+  MATCHES_HEADERS,
+  computeSheetAnalytics,
+  filterSheetRows,
+  parseBetsRows,
+  parseMatchesRows,
+  parseSpreadsheetId,
+  planBotArchiveSync,
+} from "./public/sheets-analytics.js";
 
 const DB_FILE = "/tmp/site-engine-test.db";
 try {
@@ -79,12 +89,14 @@ const synthetic = {
 };
 const bet = evaluate(synthetic, 0.56, 20);
 check("evaluate makes a YES bet when the model beats the ask realistically", Boolean(bet) && bet.side === "yes" && bet.edge >= 0.045 && bet.edge <= 0.16, JSON.stringify(bet));
-check("evaluate sizes the bet under the 6.0% cap", Boolean(bet) && bet.cost + bet.fee <= 20 * 0.06 + 0.03, bet ? `${bet.cost + bet.fee}` : "none");
+check("evaluate sizes the bet under the 9.0% cap", Boolean(bet) && bet.cost + bet.fee <= 20 * 0.09 + 0.05, bet ? `${bet.cost + bet.fee}` : "none");
+check("evaluate rejects pre-match bet when independent Elo does not confirm", evaluate({ ...synthetic, elo_prob: 0.44 }, 0.56, 20) === null);
+check("evaluate rejects thin pre-match volume (<25 contracts)", evaluate({ ...synthetic, volume: 12 }, 0.56, 20) === null);
 check("evaluate rejects pre-match longshot underdogs (<45c)", evaluate({ ...synthetic, ask: 43, no_ask: 59, mid: 43 }, 0.52, 20) === null);
 check("evaluate rejects insane pre-match model edges (>16%)", evaluate(synthetic, 0.75, 20) === null);
 check("evaluate rejects a low pre-match edge (<4.5%)", evaluate({ ...synthetic, ask: 50, no_ask: 52, mid: 50 }, 0.54, 20) === null);
 check("evaluate rejects when fee erodes edge below threshold", evaluate({ ...synthetic, ask: 65 }, 0.7, 20) === null);
-check("evaluate rejects wide bid-ask spreads (>12c)", evaluate({ ...synthetic, bid: 30, ask: 45, no_ask: 70 }, 0.56, 20) === null);
+check("evaluate rejects wide pre-match bid-ask spreads (>6c)", evaluate({ ...synthetic, bid: 38, ask: 45, no_ask: 62 }, 0.56, 20) === null);
 check("tierK scales K-factor down for Challenger and ITF", tierK("KXITFMATCH") < tierK("KXATPCHALLENGERMATCH") && tierK("KXATPCHALLENGERMATCH") < tierK("KXATPMATCH"));
 const closed = evaluate({ ...synthetic, close_time: new Date(Date.now() + 15 * 60 * 1000).toISOString() }, 0.56, 20);
 check("evaluate rejects a market that closes in under 30m", closed === null);
@@ -156,7 +168,9 @@ const hedges = findHedgeOpportunities(
 );
 check("findHedgeOpportunities locks guaranteed profit on existing open bets", hedges.length > 0 && hedges[0].profit > 0, JSON.stringify(hedges[0]));
 const mom = marketMomentum({ mid: 58, prev_price: 50, bid_size: 120, ask_size: 20 }, { mid: 52 });
-check("marketMomentum scores positive steam + bid imbalance", mom.adjust > 0 && mom.priceDelta === 6, JSON.stringify(mom));
+check("marketMomentum scores positive steam + deep bid imbalance", mom.adjust > 0 && mom.priceDelta === 6, JSON.stringify(mom));
+const thinMom = marketMomentum({ mid: 58, bid: 50, ask: 59, bid_size: 20, ask_size: 5 }, { mid: 52 });
+check("marketMomentum zeroes out thin/wide-spread books", thinMom.adjust === 0 && thinMom.imbalance === 0, JSON.stringify(thinMom));
 const sig = skillAdjustment({ rank: 12, form: "WWWLW", fatigue: 2, injury: false }, null, { rank: 65 });
 check("skillAdjustment includes rank and form statistics", sig.signals.includes("rank") && sig.signals.includes("form") && sig.adjust > 0, JSON.stringify(sig));
 
@@ -181,25 +195,35 @@ check(
 );
 const kept = exitDecision(position, { bid: 60, ask: 62 }, 0.78);
 check("a bet with 5c or more of edge is held, not sold", kept.sell === false && kept.edgeNow >= 0.05, JSON.stringify(kept));
-const stopped = exitDecision(position, { bid: 15, ask: 17 }, 0.3);
+const preMatchDipHeld = exitDecision(position, { bid: 9, ask: 11 }, 0.08);
 check(
-  "stop loss sells a losing bet",
-  stopped.sell === true && stopped.reason === "stop loss" && stopped.ret <= -0.4,
-  JSON.stringify(stopped)
+  "pre-match dip is held to settlement instead of churning bid-ask fees",
+  preMatchDipHeld.sell === false && preMatchDipHeld.ret <= -0.65,
+  JSON.stringify(preMatchDipHeld)
 );
-const preMatchHold = exitDecision(position, { bid: 17, ask: 19 }, 0.35);
+const oneContractLiveHeld = exitDecision(
+  { side: "yes", price: 0.5, contracts: 1, cost: 0.5, fee: 0.02 },
+  { bid: 10, ask: 12, match_state: "in" },
+  0.08
+);
 check(
-  "pre-match -43% dip is held to -50% stop when model still sees >=5c edge",
-  preMatchHold.sell === false && preMatchHold.ret < -0.4 && preMatchHold.edgeNow >= 0.05,
-  JSON.stringify(preMatchHold)
+  "single-contract live bet skips stop-loss exit fee drag",
+  oneContractLiveHeld.sell === false && oneContractLiveHeld.ret <= -0.65,
+  JSON.stringify(oneContractLiveHeld)
 );
-const liveStop = exitDecision(position, { bid: 17, ask: 19, match_state: "in" }, 0.35);
+const liveCollapseStop = exitDecision(position, { bid: 9, ask: 11, match_state: "in" }, 0.09);
 check(
-  "live in-play bet still stops out at -40%",
-  liveStop.sell === true && liveStop.reason === "stop loss",
-  JSON.stringify(liveStop)
+  "multi-contract in-play collapse (-70%) stops out when edge breaks",
+  liveCollapseStop.sell === true && liveCollapseStop.reason === "stop loss",
+  JSON.stringify(liveCollapseStop)
 );
-const wideSpreadHold = exitDecision(position, { bid: 12, ask: 60, mid: 36 }, 0.35);
+const liveValueHeld = exitDecision(position, { bid: 10, ask: 12, match_state: "in" }, 0.25);
+check(
+  "multi-contract in-play dip is held while edge remains",
+  liveValueHeld.sell === false && liveValueHeld.edgeNow >= 0.02,
+  JSON.stringify(liveValueHeld)
+);
+const wideSpreadHold = exitDecision(position, { bid: 8, ask: 60, mid: 34, match_state: "in" }, 0.05);
 check(
   "stop loss skips illiquid wide-spread bid drops when mid is healthy",
   wideSpreadHold.sell === false,
@@ -348,7 +372,7 @@ check(
 );
 check("state params expose kelly_fraction", typeof state.params.kelly_fraction === "number" && state.params.kelly_fraction > 0);
 check("no more than 30 open bets", state.bankroll.open_bets <= 30, String(state.bankroll.open_bets));
-check("pre-match open bets capped at 10 to reserve slots for live/arb", state.open_bets.filter((b) => b.strategy === "model").length <= 10, String(state.open_bets.filter((b) => b.strategy === "model").length));
+check("pre-match open bets capped at 6 to concentrate stake and reserve slots", state.open_bets.filter((b) => b.strategy === "model").length <= 6, String(state.open_bets.filter((b) => b.strategy === "model").length));
 const directionalBets = state.open_bets.filter((bet) => bet.strategy !== "arb");
 check(
   "at most one directional bet per match",
@@ -517,6 +541,99 @@ check("/api/performance/surface returns points and summary", surfRes.status === 
 
 const board = await get("/board.html");
 check("board.html is served from the assets", board.status === 200, String(board.status));
+
+// Google Sheets analytics, filtering, parsing, and archive diff tests
+check(
+  "parseSpreadsheetId extracts ID from full Google Sheets URL and raw ID",
+  parseSpreadsheetId("https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit#gid=0") ===
+    "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms" &&
+    parseSpreadsheetId("1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms") === "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms"
+);
+const parsedBets = parseBetsRows([
+  BETS_HEADERS,
+  ["B1", "2026-12-01", "ATP Roland Garros", "Clay", "ATP", "Alcaraz vs Sinner", "Alcaraz", "YES", "0.50", "4", "2.04", "0.04", "0.60", "0.08", "won", "4.00", "1.96", "96.1%", "model"],
+  ["B2", "2026-12-02", "ATP Wimbledon", "Grass", "ATP", "Djokovic vs Fritz", "Fritz", "YES", "0.40", "5", "2.04", "0.04", "0.48", "0.06", "lost", "0.00", "-2.04", "-100%", "model"],
+  ["B3", "2026-12-03", "ATP Roland Garros", "Clay", "ATP", "Ruud vs Tsitsipas", "Ruud", "YES", "0.55", "2", "1.12", "0.02", "", "", "open", "", "", "", "manual"],
+]);
+const parsedMatches = parseMatchesRows([
+  MATCHES_HEADERS,
+  ["M1", "2026-12-01", "ATP Roland Garros", "Clay", "ATP", "Alcaraz", "Sinner", "Alcaraz", "6-4, 7-5", "0.60", "50", "settled", ""],
+  ["M2", "2026-12-02", "ATP Wimbledon", "Grass", "ATP", "Djokovic", "Fritz", "Djokovic", "6-3, 6-4", "0.60", "60", "settled", ""],
+]);
+check("parseBetsRows and parseMatchesRows parse all rows accurately", parsedBets.length === 3 && parsedMatches.length === 2);
+const clayBets = filterSheetRows(parsedBets, { surface: "Clay", tournament: "All" });
+const clayMatches = filterSheetRows(parsedMatches, { surface: "Clay", tournament: "All" });
+const clayStats = computeSheetAnalytics(clayBets, clayMatches, { startingBankroll: 20, isFiltered: true });
+check(
+  "filterSheetRows + computeSheetAnalytics computes Clay P&L, Yield, and ROI accurately",
+  clayBets.length === 2 &&
+    clayMatches.length === 1 &&
+    clayStats.realizedPnl === 1.96 &&
+    Math.abs(clayStats.yieldRate - 1.96 / 2.04) < 0.001 &&
+    Math.abs(clayStats.overallRoi - 1.96 / 20) < 0.001,
+  JSON.stringify(clayStats)
+);
+const archiveDiff = planBotArchiveSync(
+  {
+    bets: [
+      {
+        bet_id: "B1",
+        created_at: "2026-12-01T10:00:00Z",
+        event_ticker: "M1",
+        market_ticker: "M1-ALC",
+        tour: "ATP",
+        event_title: "ATP Roland Garros: Alcaraz vs Sinner",
+        player: "Alcaraz",
+        side: "yes",
+        price: 0.5,
+        contracts: 4,
+        cost: 2,
+        fee: 0.04,
+        status: "settled",
+        payout: 4,
+        pnl: 1.96,
+      },
+      {
+        bet_id: "B_NEW",
+        created_at: "2026-12-04T10:00:00Z",
+        event_ticker: "M_NEW",
+        market_ticker: "M_NEW-A",
+        tour: "WTA",
+        event_title: "WTA Rome: Swiatek vs Gauff",
+        player: "Swiatek",
+        side: "yes",
+        price: 0.6,
+        contracts: 2,
+        cost: 1.2,
+        fee: 0.02,
+        status: "open",
+      },
+    ],
+    predictions: [],
+  },
+  [
+    {
+      ticker: "M_NEW-A",
+      event_ticker: "M_NEW",
+      tour: "WTA",
+      event_title: "WTA Rome: Swiatek vs Gauff",
+      tournament: "WTA Rome",
+      surface: "Clay",
+      player: "Swiatek",
+      opponent: "Gauff",
+      model_prob: 0.68,
+      mid: 60,
+      match_state: "pre",
+    },
+  ],
+  parsedBets,
+  parsedMatches
+);
+check(
+  "planBotArchiveSync deduplicates existing rows and queues only new matches/bets",
+  archiveDiff.betsToAppend.length === 1 && archiveDiff.matchesToAppend.length === 1,
+  JSON.stringify({ bets: archiveDiff.betsToAppend.length, matches: archiveDiff.matchesToAppend.length })
+);
 
 console.log(problems.length ? `\n${problems.length} FAILED` : "\nALL CHECKS PASSED");
 process.exit(problems.length ? 1 : 0);

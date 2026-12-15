@@ -9,14 +9,17 @@ import {
   KELLY_FRACTION,
   MAX_ARB_STAKE_FRACTION,
   MAX_PREMATCH_EDGE,
+  MAX_PREMATCH_SPREAD_CENTS,
   MAX_PRICE,
   MAX_SPREAD_CENTS,
   MAX_STAKE_FRACTION,
   MIN_EDGE,
+  MIN_ELO_EDGE_CONFIRM,
   MIN_LIVE_EDGE,
   MIN_LOCK_EDGE,
   MIN_MINUTES_TO_CLOSE,
   MIN_PREMATCH_PRICE,
+  MIN_PREMATCH_VOLUME,
   MIN_PRICE,
   MIN_STAKE,
   MIN_VOLUME_CONTRACTS,
@@ -132,14 +135,18 @@ export async function attachModel(env, data) {
       const strengthB = skillB + adjustB.adjust - netMom;
       row.skill_diff = round(strengthA - strengthB, 6);
       const eloDiffProb = predict(skillA, skillB, beta);
+      row.elo_prob = round(eloDiffProb, 6);
       const netCtx = adjustA.adjust - adjustB.adjust + netMom;
-      const cappedShift = Math.max(-0.45, Math.min(0.45, netCtx));
+      const cappedShift = Math.max(-0.25, Math.min(0.25, netCtx));
       const rawPreProb = predict(strengthA, strengthB, beta);
 
-      const mktA = row.mid !== null && row.mid !== undefined && row.mid > 1 && row.mid < 99 ? Number(row.mid) / 100 : null;
+      const mktA =
+        row.mid !== null && row.mid !== undefined && row.mid > 0 && row.mid < 100
+          ? Math.min(0.995, Math.max(0.005, Number(row.mid) / 100))
+          : null;
       const mktB =
-        oppRow && oppRow.mid !== null && oppRow.mid !== undefined && oppRow.mid > 1 && oppRow.mid < 99
-          ? Number(oppRow.mid) / 100
+        oppRow && oppRow.mid !== null && oppRow.mid !== undefined && oppRow.mid > 0 && oppRow.mid < 100
+          ? Math.min(0.995, Math.max(0.005, Number(oppRow.mid) / 100))
           : null;
       const mktPrior =
         mktA !== null && mktB !== null
@@ -157,7 +164,9 @@ export async function attachModel(env, data) {
       let preProb = rawPreProb;
       if (mktPrior !== null) {
         const sameSide = (eloDiffProb - 0.5) * (mktPrior - 0.5) >= 0;
-        if (kalshiLive && !hasEspnScore) {
+        if (mktPrior <= 0.03 || mktPrior >= 0.97) {
+          preProb = mktPrior;
+        } else if (kalshiLive && !hasEspnScore) {
           // In-play without ESPN scoreboard: heavily anchor to live price + momentum + tiny Elo confirmation if aligned.
           const wLiveElo = sameSide ? 0.06 : 0.0;
           const liveBase = wLiveElo * logitProb(eloDiffProb) + (1 - wLiveElo) * logitProb(mktPrior);
@@ -262,21 +271,27 @@ export function evaluate(row, modelProb, equity) {
     const minutes = minutesToClose(row);
     if (minutes === null || minutes < MIN_MINUTES_TO_CLOSE) return null;
   }
-  if ((row.volume || 0) < MIN_VOLUME_CONTRACTS) return null;
+  const minVol = isLive || isFinal ? MIN_VOLUME_CONTRACTS : MIN_PREMATCH_VOLUME;
+  if ((row.volume || 0) < minVol) return null;
+  const maxSpread = isLive || isFinal ? MAX_SPREAD_CENTS : MAX_PREMATCH_SPREAD_CENTS;
 
   const options = [];
   if (row.ask) options.push(["yes", modelProb, row.ask]);
   if (row.no_ask) options.push(["no", 1 - modelProb, row.no_ask]);
   let best = null;
   for (const [side, prob, ask] of options) {
-    if (side === "yes" && row.bid !== undefined && (row.bid === null || ask - row.bid > MAX_SPREAD_CENTS)) continue;
-    if (side === "no" && row.ask !== undefined && (row.ask === null || ask - (100 - row.ask) > MAX_SPREAD_CENTS)) continue;
+    if (side === "yes" && row.bid !== undefined && (row.bid === null || ask - row.bid > maxSpread)) continue;
+    if (side === "no" && row.ask !== undefined && (row.ask === null || ask - (100 - row.ask) > maxSpread)) continue;
     const price = ask / 100;
     const isSureLock = prob >= 0.9 && (!row.in_play_untracked || price >= 0.86);
     if (row.in_play_untracked && !isSureLock && price < 0.5) continue;
     const minPrice = isFinal || isSureLock ? MIN_PRICE : isLive ? 0.25 : MIN_PREMATCH_PRICE;
     const maxPrice = isFinal || isSureLock ? 0.97 : MAX_PRICE;
     if (!(price >= minPrice && price <= maxPrice)) continue;
+    if (!isLive && !isFinal && !isSureLock && row.elo_prob !== undefined && row.elo_prob !== null) {
+      const eloProbSide = side === "yes" ? Number(row.elo_prob) : 1 - Number(row.elo_prob);
+      if (eloProbSide < price + MIN_ELO_EDGE_CONFIRM) continue;
+    }
     const minEdgeReq = isFinal
       ? 0.01
       : isSureLock
