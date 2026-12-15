@@ -197,14 +197,17 @@ export async function tradeArb(env, data, stamp) {
   const open = await openBetValue(env, data);
   if (open.count >= MAX_OPEN_BETS) return 0;
   const openBets = await all(env, "SELECT * FROM bets WHERE status = 'open'");
-  const usedEvents = new Set((await all(env, "SELECT DISTINCT event_ticker FROM bets")).map((row) => row.event_ticker));
+  const existingBetEvents = await all(env, "SELECT DISTINCT event_ticker, event_title FROM bets");
+  const usedEvents = new Set(existingBetEvents.map((row) => row.event_ticker));
+  const usedTitles = new Set(existingBetEvents.map((row) => String(row.event_title || "").trim().toLowerCase()).filter(Boolean));
   const allGroups = new Map();
   const unusedGroups = new Map();
   for (const row of data.matches || []) {
     if (!row.event_ticker) continue;
     if (!allGroups.has(row.event_ticker)) allGroups.set(row.event_ticker, []);
     allGroups.get(row.event_ticker).push(row);
-    if (!usedEvents.has(row.event_ticker)) {
+    const titleKey = String(row.event_title || "").trim().toLowerCase();
+    if (!usedEvents.has(row.event_ticker) && !(titleKey && usedTitles.has(titleKey))) {
       if (!unusedGroups.has(row.event_ticker)) unusedGroups.set(row.event_ticker, []);
       unusedGroups.get(row.event_ticker).push(row);
     }
@@ -351,7 +354,9 @@ export async function trade(env, data, stamp) {
   if (open.count >= MAX_OPEN_BETS) return 0;
   const openBets = await all(env, "SELECT strategy FROM bets WHERE status = 'open'");
   let prematchCount = openBets.filter((row) => (row.strategy || "model") === "model").length;
-  const usedEvents = new Set((await all(env, "SELECT DISTINCT event_ticker FROM bets")).map((row) => row.event_ticker));
+  const existingBetEvents = await all(env, "SELECT DISTINCT event_ticker, event_title FROM bets");
+  const usedEvents = new Set(existingBetEvents.map((row) => row.event_ticker));
+  const usedTitles = new Set(existingBetEvents.map((row) => String(row.event_title || "").trim().toLowerCase()).filter(Boolean));
   const groups = new Map();
   for (const row of data.matches || []) {
     if (!row.event_ticker) continue;
@@ -365,7 +370,8 @@ export async function trade(env, data, stamp) {
 
   const candidates = [];
   for (const [eventTicker, rows] of groups) {
-    if (usedEvents.has(eventTicker)) continue;
+    const titleKey = String(rows[0]?.event_title || "").trim().toLowerCase();
+    if (usedEvents.has(eventTicker) || (titleKey && usedTitles.has(titleKey))) continue;
     let best = null;
     for (const row of rows) {
       if (row.model_prob === null || row.model_prob === undefined) continue;
@@ -445,6 +451,7 @@ export async function trade(env, data, stamp) {
       stamp
     );
     usedEvents.add(eventTicker);
+    if (title) usedTitles.add(title.trim().toLowerCase());
     if (isPrematch) prematchCount += 1;
     count += 1;
     equity = round(cash + (await openBetValue(env, data)).value, 4);

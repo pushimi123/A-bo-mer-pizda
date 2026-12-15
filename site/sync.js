@@ -23,10 +23,10 @@ export async function exportSyncPayload(env, feedData = null) {
   );
 
   const cash = await cashBalance(env);
-  const open = feedData ? await openBetValue(env, feedData) : { value: 0, exposure: 0 };
+  const open = await openBetValue(env, feedData || { matches: [] });
   const realizedRow = await one(env, "SELECT COALESCE(SUM(pnl), 0) AS s FROM bets WHERE status IN ('settled', 'sold')");
   const realized = realizedRow ? round(Number(realizedRow.s), 4) : 0;
-  const equity = round(cash + (feedData ? open.value : 0), 4);
+  const equity = round(cash + open.value, 4);
   const paused = (await getSetting(env, "paused", "0")) === "1";
   const beta = Number(await getSetting(env, "beta", String(BETA_DEFAULT))) || BETA_DEFAULT;
 

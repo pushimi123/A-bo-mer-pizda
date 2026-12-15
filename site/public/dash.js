@@ -13,6 +13,7 @@ import {
 } from "./firebase-sync.js";
 
 let cloudSyncState = { signedIn: false, syncing: false, synced: false, error: null };
+let lastBackupSig = "";
 
 function render(state) {
   const bank = state.bankroll;
@@ -96,7 +97,11 @@ function render(state) {
   }
   notifyStateRendered(state);
   if (state.bankroll && state.bankroll.total_bets > 0) {
-    backupToLocalStorage();
+    const sig = `${bank.total_bets}|${bank.settled_bets}|${bank.cash}|${state.paused}|${state.equity_curve?.length || 0}|${state.learning?.samples || 0}`;
+    if (sig !== lastBackupSig) {
+      lastBackupSig = sig;
+      backupToLocalStorage();
+    }
   }
 }
 

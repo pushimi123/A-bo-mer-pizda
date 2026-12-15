@@ -297,6 +297,7 @@ export async function syncWithCloud(options = {}) {
         Boolean(options.forcePull) ||
         remoteSeq > lastKnownSyncSeq ||
         Date.now() - lastFullPullTs > FULL_PULL_TTL_MS);
+    if (remoteSeq > lastKnownSyncSeq) lastKnownSyncSeq = remoteSeq;
 
     let cloudBets = cachedCloud?.bets || new Map();
     let cloudLedger = cachedCloud?.ledger || new Map();
@@ -521,9 +522,14 @@ function attachPortfolioListener(uid) {
     unsubPortfolio = null;
   }
   const path = `users/${uid}`;
+  let initialDelivered = false;
   unsubPortfolio = onSnapshot(
     doc(db, "users", uid),
     (snap) => {
+      if (!initialDelivered) {
+        initialDelivered = true;
+        return;
+      }
       if (!snap.exists()) return;
       const data = snap.data();
       const seq = Number(data.syncSeq) || 0;
@@ -608,9 +614,10 @@ export function notifyStateRendered(state) {
   const b = state?.bankroll || {};
   const curve = state?.equity_curve || [];
   const lastSnapTs = curve.length ? curve[curve.length - 1].ts : "";
-  const sig = `${b.total_bets}|${b.settled_bets}|${b.cash}|${state.paused}|${lastSnapTs}|${
+  const sig = `${b.total_bets}|${b.settled_bets}|${b.cash}|${state.paused}|${lastSnapTs}|${Math.min(
+    1000,
     state?.learning?.samples || 0
-  }`;
+  )}`;
   if (sig !== lastPushedSignature) {
     syncWithCloud().catch((err) => console.warn("Incremental cloud sync skipped:", err.message));
   }

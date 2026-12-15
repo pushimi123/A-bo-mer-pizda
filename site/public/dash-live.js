@@ -69,7 +69,7 @@ export function renderLive(data) {
     matchEmpty.hidden = true;
     const byEvent = new Map();
     for (const row of matches) {
-      const key = `${row.event_title}|${row.close_time}`;
+      const key = row.event_ticker || `${row.event_title}|${row.close_time}`;
       if (!byEvent.has(key)) byEvent.set(key, []);
       byEvent.get(key).push(row);
     }

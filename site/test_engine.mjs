@@ -405,6 +405,11 @@ check("seeded matches are recorded in settled_events", Number(seededRow.n) > 0, 
 const syncExportRes = await get("/api/sync/export");
 const syncExport = await syncExportRes.json();
 check("/api/sync/export returns portfolio arrays", syncExportRes.status === 200 && Array.isArray(syncExport.bets) && Array.isArray(syncExport.ledger));
+check(
+  "/api/sync/export includes open bet value in summary.equity",
+  typeof syncExport.summary?.equity === "number" && syncExport.summary.equity >= syncExport.summary.cash,
+  JSON.stringify(syncExport.summary)
+);
 
 const restoreSample = {
   bets: [
